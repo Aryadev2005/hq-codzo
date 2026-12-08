@@ -3,22 +3,42 @@ import { put, get, list, del } from '@vercel/blob';
 export const MEMBERS = (process.env.MEMBERS || 'Aryadev,Kalyan,Yash,Shamith,Sathish,Aditya')
   .split(',').map(s => s.trim()).filter(Boolean);
 
-// Lanes: owners = who is accountable, target = new outreach per day per person
-export const LANES = [
-  { id: 'local',        name: 'Local Business — Websites + AEO/SEO', owners: [{ name: 'Aryadev', target: 30 }, { name: 'Yash', target: 30 }] },
-  { id: 'reactivation', name: 'UK Reactivation — Trades, Salons, Padel (WhatsApp)', owners: [{ name: 'Aryadev', target: 40 }] },
-  { id: 'aussie',       name: 'Australia Tradies — Reactivation (Email)', owners: [{ name: 'Aryadev', target: 64 }] },
-  { id: 'portugal',     name: 'Villa Managers — Portugal & Spain (WhatsApp + Email)', owners: [{ name: 'Aryadev', target: 20 }] },
-  { id: 'cornwall',     name: 'Cornwall Holiday Homes (Instagram DM)', owners: [] },
-  { id: 'pilates',      name: 'Reformer Pilates Studios',            owners: [] },
-  { id: 'nurseries',    name: 'UK Nurseries',                        owners: [] },
-  { id: 'hearing',      name: 'Hearing Aid Clinics',                 owners: [{ name: 'Sathish', target: 60 }] },
-  { id: 'instivera',    name: 'Instivera — Schools & Colleges',      owners: [{ name: 'Aryadev', target: 20 }] },
-  { id: 'courtwise',    name: 'CourtWise — Padel Clubs',             owners: [{ name: 'Kalyan', target: 20 }] },
-  { id: 'branding',     name: 'Personal Branding',                   owners: [{ name: 'Shamith', target: 10 }, { name: 'Aditya', target: 30 }] },
-  { id: 'industrial',   name: 'Kuwait & Paint Manufacturers',        owners: [{ name: 'Aryadev', target: 30 }, { name: 'Yash', target: 30 }] },
-  { id: 'followup',     name: 'Follow-ups only (any lane)',          owners: [] },
+// Lanes: owners = who is accountable, target = new outreach per day per person.
+// Founders manage lanes on the Lanes page; they are stored in crm/lanes.json.
+// DEFAULT_LANES is only the starting list, used until the first lane is saved.
+export const DEFAULT_LANES = [
+  { id: 'local', channel: 'whatsapp',        name: 'Local Business — Websites + AEO/SEO', owners: [{ name: 'Aryadev', target: 30 }, { name: 'Yash', target: 30 }] },
+  { id: 'reactivation', channel: 'whatsapp', name: 'UK Reactivation — Trades, Salons, Padel (WhatsApp)', owners: [{ name: 'Aryadev', target: 40 }] },
+  { id: 'aussie', channel: 'email',       name: 'Australia Tradies — Reactivation (Email)', owners: [{ name: 'Aryadev', target: 64 }] },
+  { id: 'portugal', channel: 'whatsapp',     name: 'Villa Managers — Portugal & Spain (WhatsApp + Email)', owners: [{ name: 'Aryadev', target: 20 }] },
+  { id: 'cornwall', channel: 'instagram',     name: 'Cornwall Holiday Homes (Instagram DM)', owners: [] },
+  { id: 'pilates', channel: 'whatsapp',      name: 'Reformer Pilates Studios',            owners: [] },
+  { id: 'nurseries', channel: 'whatsapp',    name: 'UK Nurseries',                        owners: [] },
+  { id: 'hearing', channel: 'whatsapp',      name: 'Hearing Aid Clinics',                 owners: [{ name: 'Sathish', target: 60 }] },
+  { id: 'instivera', channel: 'email',    name: 'Instivera — Schools & Colleges',      owners: [{ name: 'Aryadev', target: 20 }] },
+  { id: 'courtwise', channel: 'whatsapp',    name: 'CourtWise — Padel Clubs',             owners: [{ name: 'Kalyan', target: 20 }] },
+  { id: 'branding', channel: 'instagram',     name: 'Personal Branding',                   owners: [{ name: 'Shamith', target: 10 }, { name: 'Aditya', target: 30 }] },
+  { id: 'industrial', channel: 'whatsapp',   name: 'Kuwait & Paint Manufacturers',        owners: [{ name: 'Aryadev', target: 30 }, { name: 'Yash', target: 30 }] },
+  { id: 'followup', channel: 'whatsapp',     name: 'Follow-ups only (any lane)',          owners: [] },
 ];
+
+
+let LANE_CACHE = { at: 0, lanes: DEFAULT_LANES };
+// Load the saved lanes (cached for 20 s per function instance). Call at the start of every handler.
+export async function loadLanes(force = false) {
+  if (!force && LANE_CACHE.at && Date.now() - LANE_CACHE.at < 20e3) return LANE_CACHE.lanes;
+  try {
+    const hit = (await list({ prefix: 'crm/lanes.json', limit: 1 })).blobs.find(b => b.pathname === 'crm/lanes.json');
+    const saved = hit ? await readJSON(hit.url) : null;
+    LANE_CACHE = { at: Date.now(), lanes: saved && Array.isArray(saved.lanes) && saved.lanes.length ? saved.lanes : DEFAULT_LANES };
+  } catch { LANE_CACHE = { at: Date.now(), lanes: LANE_CACHE.lanes }; }
+  return LANE_CACHE.lanes;
+}
+export async function saveLanes(lanes) {
+  await putJSON('crm/lanes.json', { lanes, updated: new Date().toISOString() }, true);
+  LANE_CACHE = { at: Date.now(), lanes };
+}
+export const getLanes = () => LANE_CACHE.lanes;
 
 export const CHANNELS = ['email', 'whatsapp', 'linkedin', 'instagram', 'messenger', 'call', 'walkin', 'other'];
 // Channels a single lead can be sent on from the send queue.
@@ -43,8 +63,8 @@ function passcodes() {
 // Lanes a person may see: founders all; everyone else only lanes they own.
 export function lanesFor(user) {
   if (!user) return [];
-  if (user.founder) return LANES.map(l => l.id);
-  return LANES.filter(l => l.owners.some(o => o.name === user.name)).map(l => l.id);
+  if (user.founder) return getLanes().map(l => l.id);
+  return getLanes().filter(l => !l.archived && l.owners.some(o => o.name === user.name)).map(l => l.id);
 }
 // Returns the signed-in user ({ name, founder, hook? }) or sends 401 and returns null.
 // opts.hook: also accept the write-only automation key (HQ_HOOK_KEY) used by scheduled tasks.
@@ -71,7 +91,7 @@ export const slug = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9-]+/g, '
 export const num = v => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? Math.min(n, 10_000_000) : 0; };
 export const istDate = (t = Date.now()) => new Date(t + 5.5 * 3600e3).toISOString().slice(0, 10);
 export const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-export const laneOk = l => LANES.some(x => x.id === l);
+export const laneOk = l => getLanes().some(x => x.id === l);
 export const memberOk = m => MEMBERS.includes(m);
 
 // The store may be private or public; detect once and remember.

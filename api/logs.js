@@ -1,8 +1,9 @@
-import { auth, CHANNELS, num, listAll, parseLog, writeLog, readJSON, del, body, laneOk, memberOk, istDate, lanesFor } from './_lib.js';
+import { loadLanes, auth, CHANNELS, num, listAll, parseLog, writeLog, readJSON, del, body, laneOk, memberOk, istDate, lanesFor } from './_lib.js';
 
 export default async function handler(req, res) {
   const user = auth(req, res);
   if (!user) return;
+  await loadLanes();
   const mine = lanesFor(user);
   // Founders see every entry; others see their own lanes and their own entries.
   const canSee = e => user.founder || e.member === user.name || mine.includes(e.lane);

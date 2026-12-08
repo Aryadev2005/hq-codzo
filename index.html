@@ -102,7 +102,9 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(j.error || ('HTTP '+r.status));
   return j;
 }
-const TABS = () => [['overview','Overview'],['queue','Send queue'],['log','Log'],['feed','Feed']].concat(CFG && CFG.user.founder ? [['connect','Connect']] : []);
+const TABS = () => CFG && CFG.user.founder
+  ? [['overview','Overview'],['queue','Send queue'],['add','Add leads'],['log','Log'],['feed','Feed'],['lanes','Lanes'],['connect','Connect']]
+  : [['overview','Overview'],['queue','Send queue'],['log','Log'],['feed','Feed']];
 const laneName = id => (CFG.lanes.find(l => l.id === id) || {name:id}).name;
 
 // ---------- lead state ----------
@@ -152,7 +154,7 @@ function render() {
   $('#signout').onclick = () => { S.pass = ''; CFG = null; save(); render(); };
   $('#refresh').onclick = () => load(true);
   if (!TABS().some(t => t[0] === S.tab)) S.tab = 'overview';
-  ({ overview: vOverview, queue: vQueue, log: vLog, feed: vFeed, connect: vConnect })[S.tab]($('#view'));
+  ({ overview: vOverview, queue: vQueue, add: vAdd, log: vLog, feed: vFeed, lanes: vLanes, connect: vConnect })[S.tab]($('#view'));
 }
 
 function renderLogin(app) {
@@ -176,7 +178,7 @@ function vOverview(el) {
   // pipeline from queue
   const pipe = {}; for (const l of LEADS) { const p = pipe[l.lane] || (pipe[l.lane] = { todo:0, due:0, open:0, replied:0 }); if (l.code === 'todo' && reachable(l)) p.todo++; if (due(l)) p.due++; if (['sent','fu1','fu2'].includes(l.code)) p.open++; if (['replied','call','won'].includes(l.code)) p.replied++; }
   const d14 = istDate(Date.now() - 13*DAY);
-  const laneRows = CFG.lanes.filter(l => l.id !== 'followup' || rows.some(e => e.lane === 'followup')).map(l => {
+  const laneRows = CFG.lanes.filter(l => (!l.archived && l.id !== 'followup') || rows.some(e => e.lane === l.id)).map(l => {
     const r = sum(rows.filter(e => e.lane === l.id)), td = sum(LOGS.filter(e => e.lane === l.id && e.date === today));
     const target = l.owners.reduce((a,o) => a + o.target, 0);
     const f14 = sum(LOGS.filter(e => e.lane === l.id && e.date >= d14));
@@ -240,7 +242,7 @@ function vQueue(el) {
     <input class="in" id="fQ" placeholder="Search name, town, tag, email, @handle" style="width:220px" value="${esc(S.q)}">
     <span class="small mute" style="margin-left:auto">You've sent ${sentToday} from the queue today · keep WhatsApp under ~40 new chats a day per number</span>
   </div>
-  ${L ? leadCard(L) : `<div class="card empty">${!CRM.batches.length ? (CFG.user.founder ? 'No leads in HQ yet. Open each old WhatsApp queue page, click <b>Move this queue to Outreach HQ</b>, and paste it under Connect.' : 'No leads in your lanes yet. Log your outreach under Log.') : 'Nothing in this view. ' + (S.view==='due' ? 'No follow-ups are due yet.' : '')}</div>`}
+  ${L ? leadCard(L) : `<div class="card empty">${!CRM.batches.length ? (CFG.user.founder ? 'No leads in HQ yet. Use <b>Add leads</b> to upload a spreadsheet.' : 'No leads in your lanes yet. Log your outreach under Log.') : 'Nothing in this view. ' + (S.view==='due' ? 'No follow-ups are due yet.' : '')}</div>`}
   <div class="card list" style="margin-top:14px"><h3>${esc(VIEWS.find(v=>v[0]===S.view)[1])} · ${sortable.length}</h3>
     ${sortable.slice(0, 300).map(l => `<div class="item${l.id===cur?' cur':''}"><div><b>${esc(l.name)}</b><span class="small mute">${esc(l.place)} · ${esc(l.batch)} · ${esc(CH[l.channel] || l.channel)}${reachable(l) ? '' : ' · no contact'}${l.st.by ? ' · '+esc(l.st.status||'')+' by '+esc(l.st.by)+' '+ago(l.st.at) : ''}</span></div>
       <div class="row"><span class="pill ${PILL[l.code]||''}">${esc(due(l) ? 'Follow-up '+due(l)+' due' : (CRM.state[l.id]?.status || (l.code==='sent'?'Sent':'To send')))}</span><button class="btn small" data-load="${l.id}">Open</button></div></div>`).join('') || '<div class="empty">No leads here.</div>'}
@@ -328,7 +330,7 @@ function vLog(el) {
     <p class="small mute" style="margin-top:0">Only for work outside the send queue and automations (LinkedIn, Instagram DMs, calls, walk-ins, emails you sent yourself). Anything you mark in the send queue is already counted.</p>
     <div class="fields"><div><label class="f">Who</label><select class="in" id="lMember">${CFG.members.map(m => `<option${m===S.me?' selected':''}>${esc(m)}</option>`).join('')}</select></div>
       <div><label class="f">Date</label><input class="in" type="date" id="lDate" value="${istDate()}"></div></div>
-    <div class="fields" style="margin-top:10px"><div><label class="f">Lane</label><select class="in" id="lLane">${CFG.lanes.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></div>
+    <div class="fields" style="margin-top:10px"><div><label class="f">Lane</label><select class="in" id="lLane">${CFG.lanes.filter(l => !l.archived).map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></div>
       <div><label class="f">Channel</label><select class="in" id="lChan">${CFG.channels.map(c => `<option>${c}</option>`).join('')}</select></div></div>
     <div class="fields" style="margin-top:10px">${[['sent','New outreach'],['followups','Follow-ups'],['replies','Replies'],['meetings','Calls booked'],['won','Deals won'],['value','₹ value won']].map(([k,t]) => `<div><label class="f">${t}</label><input class="in" type="number" min="0" id="l_${k}" value="0"></div>`).join('')}</div>
     <div style="margin-top:10px"><label class="f">Notes</label><textarea class="in" id="lNotes" style="min-height:80px" placeholder="Who replied, what they said, next step"></textarea></div>
@@ -483,6 +485,223 @@ function mapTicks(j) {
   // leads the old page marked as already sent (no tick needed)
   for (const l of j.batch.leads) if (l.pre && !out.some(o => o.leadId === l.id)) out.push({ leadId: l.id, status: l.pre });
   return out;
+}
+
+// ---------- lanes (founders) ----------
+const CHOPT = [['whatsapp','WhatsApp'],['email','Email'],['instagram','Instagram DM'],['messenger','Messenger']];
+let laneEdit = null; // null = closed, {} = new lane, lane object = editing
+function vLanes(el) {
+  const count = id => LEADS.filter(l => l.lane === id).length;
+  const live = CFG.lanes.filter(l => !l.archived), old = CFG.lanes.filter(l => l.archived);
+  const row = l => `<tr><td><b>${esc(l.name)}</b>${l.created_by ? `<br><span class="small mute">added by ${esc(l.created_by)}</span>` : ''}</td>
+    <td>${esc((CHOPT.find(c => c[0] === l.channel) || [,'WhatsApp'])[1])}</td>
+    <td class="small">${l.owners.length ? l.owners.map(o => `${esc(o.name)} <span class="mute">${o.target}/day</span>`).join('<br>') : '<span class="mute">Founders only</span>'}</td>
+    <td class="n">${fmtN(count(l.id))}</td>
+    <td><button class="btn small" data-edit="${esc(l.id)}">Edit</button> ${l.id !== 'followup' ? `<button class="btn small" data-addto="${esc(l.id)}">Add leads</button>` : ''}</td></tr>`;
+  el.innerHTML = `
+  <div class="row" style="justify-content:space-between;margin-bottom:14px"><div><h2 style="margin:0">Lanes</h2><p class="small mute" style="margin:4px 0 0">A lane is one niche or offer, like "Cornwall holiday homes" or "UK dentists". Its owners see it with their own passcode and get its daily target.</p></div>
+    <button class="btn go" id="newLane">+ New lane</button></div>
+  <div id="laneForm"></div>
+  <div class="card"><div style="overflow:auto"><table><thead><tr><th>Lane</th><th>Sends on</th><th>Owners · daily target</th><th class="n">Leads</th><th></th></tr></thead>
+  <tbody>${live.map(row).join('')}</tbody></table></div>
+  ${old.length ? `<details style="margin-top:12px"><summary class="small mute">Archived lanes (${old.length})</summary><table><tbody>${old.map(row).join('')}</tbody></table></details>` : ''}</div>`;
+  $('#newLane').onclick = () => { laneEdit = {}; drawLaneForm(); };
+  el.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { laneEdit = CFG.lanes.find(l => l.id === b.dataset.edit); drawLaneForm(); });
+  el.querySelectorAll('[data-addto]').forEach(b => b.onclick = () => { ADD.lane = b.dataset.addto; S.tab = 'add'; save(); render(); });
+  if (laneEdit) drawLaneForm();
+}
+function drawLaneForm() {
+  const box = $('#laneForm'); if (!box) return;
+  if (!laneEdit) { box.innerHTML = ''; return; }
+  const L = laneEdit, isNew = !L.id, own = Object.fromEntries((L.owners || []).map(o => [o.name, o.target]));
+  box.innerHTML = `<div class="card" style="margin-bottom:14px;border-color:var(--acc)"><h3>${isNew ? 'New lane' : 'Edit lane'}</h3>
+    <div class="fields"><div style="grid-column:span 2"><label class="f">Lane name</label><input class="in" id="lnName" maxlength="90" placeholder="e.g. Cornwall holiday homes (Instagram)" value="${esc(L.name || '')}"></div>
+      <div><label class="f">Sends on</label><select class="in" id="lnCh">${CHOPT.map(([v,t]) => `<option value="${v}"${(L.channel||'whatsapp')===v?' selected':''}>${t}</option>`).join('')}</select></div></div>
+    <label class="f" style="margin-top:12px">Owners and daily new-outreach target</label>
+    <div class="fields">${CFG.members.map(m => `<label class="row small" style="gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 8px"><input type="checkbox" data-own="${esc(m)}"${m in own ? ' checked' : ''}> ${esc(m)}
+      <input class="in" type="number" min="0" max="500" data-tgt="${esc(m)}" value="${m in own ? own[m] : 20}" style="width:70px;margin-left:auto" aria-label="${esc(m)} daily target"></label>`).join('')}</div>
+    <p class="small mute" style="margin:6px 0 0">Founders always see every lane. Anyone else only sees the lanes they own.</p>
+    ${isNew ? '' : `<label class="row small" style="gap:6px;margin-top:10px"><input type="checkbox" id="lnArch"${L.archived ? ' checked' : ''}> Archive this lane (hides it from the send queue and logging; history stays)</label>`}
+    <div class="row" style="margin-top:12px"><button class="btn go" id="lnSave">${isNew ? 'Create lane' : 'Save changes'}</button><button class="btn" id="lnCancel">Cancel</button><span class="small" id="lnMsg" style="color:var(--bad)"></span></div></div>`;
+  $('#lnCancel').onclick = () => { laneEdit = null; drawLaneForm(); };
+  $('#lnName').focus();
+  $('#lnSave').onclick = async () => {
+    const owners = CFG.members.filter(m => box.querySelector(`[data-own="${CSS.escape(m)}"]`).checked).map(m => ({ name: m, target: +box.querySelector(`[data-tgt="${CSS.escape(m)}"]`).value || 0 }));
+    const b = { id: L.id, name: $('#lnName').value.trim(), channel: $('#lnCh').value, owners, archived: !!($('#lnArch') && $('#lnArch').checked) };
+    if (!b.name) { $('#lnMsg').textContent = 'Give the lane a name.'; return; }
+    $('#lnSave').disabled = true;
+    try { const r = await api('/api/lanes', { method:'POST', body: JSON.stringify(b) }); laneEdit = null; toast(isNew ? 'Lane created' : 'Lane saved'); await load(); if (isNew) { ADD.lane = r.lane.id; } }
+    catch (e) { $('#lnMsg').textContent = e.message; $('#lnSave').disabled = false; }
+  };
+}
+
+// ---------- add leads from a spreadsheet (founders) ----------
+const ADD = { lane: '', batch: '', text: '', file: '', cc: '', msg: '', fu1: '', fu2: '', subject: '', rows: null, plan: null };
+const COLS = {
+  name: ['name','business','business_name','company','company_name','lead','title'],
+  place: ['place','town','city','location','area','region','address'],
+  phone: ['phone','whatsapp','mobile','phone_number','number','wa','tel','telephone'],
+  email: ['email','e-mail','mail','email_address'],
+  ig: ['instagram','ig','insta','instagram_handle','instagram_url'],
+  fb: ['facebook','fb','messenger','facebook_url','facebook_page'],
+  web: ['website','web','site','url','domain'],
+  msg: ['message','msg','first_message','pitch','opener','dm'],
+  fu1: ['follow_up_1','followup_1','follow_up','followup','fu1','follow-up_1','follow-up'],
+  fu2: ['follow_up_2','followup_2','fu2','follow-up_2'],
+  subject: ['subject','email_subject'],
+  channel: ['channel','send_on','via'],
+  tags: ['tags','tag','niche','category','type'],
+  note: ['note','notes','comment','comments','why'],
+  link: ['demo','demo_link','demo_url','link','preview'],
+  owner: ['owner','owner_name','contact','contact_name','first_name','person'],
+};
+const TEMPLATE_CSV = 'name,place,phone,email,instagram,facebook,website,owner,message,follow_up_1,follow_up_2,subject,tags,note\n'
+  + '"Harbour View Lets","St Ives, Cornwall",447700900123,hello@example.com,harbourviewlets,,https://example.com,Sam,,,,,"holiday lets","3 listings on Airbnb"\n'
+  + '"Seaside Stays","Newquay, Cornwall",,,seasidestays,seasidestayspage,,,"Hi Seaside Stays team, quick one about your empty winter weeks…",,,,"holiday lets",\n';
+function parseTable(text) {
+  text = String(text || '').replace(/^﻿/, '');
+  const first = text.split(/\r?\n/, 1)[0] || '';
+  const d = [['\t', (first.match(/\t/g) || []).length], [',', (first.match(/,/g) || []).length], [';', (first.match(/;/g) || []).length]].sort((a,b) => b[1]-a[1])[0][0];
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i+1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; continue; }
+    if (c === '"' && cell === '') q = true;
+    else if (c === d) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i+1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  const clean = rows.filter(r => r.some(x => String(x).trim()));
+  if (clean.length < 2) return { head: [], rows: [] };
+  const head = clean[0].map(h => String(h).trim().toLowerCase().replace(/[\s\-]+/g, '_').replace(/[^a-z0-9_]/g, ''));
+  return { head, rows: clean.slice(1).map(r => Object.fromEntries(head.map((h, i) => [h, String(r[i] ?? '').trim()]))) };
+}
+const pick = (r, key) => { for (const c of COLS[key]) { const k = c.replace(/-/g, '_'); if (r[k]) return r[k]; } return ''; };
+const sl = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const igOf = v => { v = String(v || '').trim(); const m = v.match(/instagram\.com\/([A-Za-z0-9._]+)/i); return (m ? m[1] : v.replace(/^@/, '')).replace(/[^A-Za-z0-9._]/g, '').toLowerCase(); };
+const fbOf = v => { v = String(v || '').trim(); const id = v.match(/[?&]id=(\d+)/); if (id) return id[1]; const m = v.match(/(?:facebook|fb)\.com\/(?:pg\/)?([A-Za-z0-9.\-]+)/i); if (m && !/^(profile\.php|pages|people|groups|share)$/i.test(m[1])) return m[1].toLowerCase(); return /\s|\//.test(v) ? '' : v.replace(/^@/, '').toLowerCase(); };
+function fillTpl(t, r, f) {
+  if (!t) return '';
+  return t.replace(/\{\s*([a-z0-9_ ]+?)\s*\}/gi, (m, k) => {
+    k = k.toLowerCase().replace(/\s+/g, '_');
+    const v = { name: f.name, business: f.name, place: f.place, town: f.place, city: f.place, website: f.web, site: f.web, instagram: f.ig ? '@' + f.ig : '', owner: f.owner, first_name: (f.owner || '').replace(/^\s*((dr|mr|mrs|ms|miss|mx|prof|sir|dame)\.?\s+)+/i, '').split(/\s+/)[0] }[k] ?? r[k];
+    return v ? v : m;
+  });
+}
+function planImport() {
+  const lane = CFG.lanes.find(l => l.id === ADD.lane);
+  const { head, rows } = parseTable(ADD.text);
+  if (!lane) return { error: 'Pick a lane first.' };
+  if (!ADD.batch.trim()) return { error: 'Give the batch a name, e.g. "Cornwall Instagram – batch 1".' };
+  if (!rows.length) return { error: 'No rows found. Upload a CSV, or paste a table with a header row.' };
+  if (!head.some(h => [...COLS.phone, ...COLS.email, ...COLS.ig, ...COLS.fb].includes(h))) return { error: 'No contact column found. Add a column called phone, email, instagram or facebook.' };
+  const have = { phone: new Set(), email: new Set(), ig: new Set(), fb: new Set() };
+  for (const l of LEADS) { if (l.phone) have.phone.add(l.phone); if (l.email) have.email.add(String(l.email).toLowerCase()); if (l.ig) have.ig.add(String(l.ig).toLowerCase()); if (l.fb) have.fb.add(String(l.fb).toLowerCase()); }
+  const seen = new Set(), ids = new Set(), bs = sl(ADD.batch).slice(0, 24), cc = String(ADD.cc || '').replace(/\D/g, '');
+  const out = [];
+  rows.forEach((r, i) => {
+    const f = { name: pick(r,'name'), place: pick(r,'place'), owner: pick(r,'owner') };
+    let ph = pick(r,'phone').replace(/[^\d+]/g, '');
+    if (ph.startsWith('+')) ph = ph.slice(1); else if (ph.startsWith('00')) ph = ph.slice(2); else if (ph.startsWith('0') && cc) ph = cc + ph.slice(1);
+    ph = ph.replace(/\D/g, '');
+    f.phone = /^[1-9]\d{7,14}$/.test(ph) ? ph : '';
+    const em = pick(r,'email').toLowerCase(); f.email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em) ? em : '';
+    f.ig = igOf(pick(r,'ig')); f.fb = fbOf(pick(r,'fb'));
+    let w = pick(r,'web'); if (w && !/^https?:\/\//i.test(w) && /\.[a-z]{2,}/i.test(w)) w = 'https://' + w; f.web = /^https?:\/\//i.test(w) ? w : '';
+    if (!f.name) f.name = f.email || (f.ig && '@' + f.ig) || f.fb || (f.phone && '+' + f.phone) || '';
+    const routes = [f.phone && 'whatsapp', f.email && 'email', f.ig && 'instagram', f.fb && 'messenger'].filter(Boolean);
+    const want = ({ wa:'whatsapp', whatsapp:'whatsapp', email:'email', mail:'email', ig:'instagram', instagram:'instagram', fb:'messenger', facebook:'messenger', messenger:'messenger' })[pick(r,'channel').toLowerCase()];
+    const channel = routes.includes(want) ? want : routes.includes(lane.channel) ? lane.channel : routes[0];
+    const msg = pick(r,'msg') || fillTpl(ADD.msg, r, f);
+    const fu = [pick(r,'fu1') || fillTpl(ADD.fu1, r, f), pick(r,'fu2') || fillTpl(ADD.fu2, r, f)].filter(Boolean);
+    const subject = pick(r,'subject') || fillTpl(ADD.subject, r, f);
+    const keys = [f.phone && 'p'+f.phone, f.email && 'e'+f.email, f.ig && 'i'+f.ig, f.fb && 'f'+f.fb].filter(Boolean);
+    const gaps = [msg, subject, ...fu].join(' ').match(/\{[^}]{1,30}\}/g);
+    let why = '';
+    if (!routes.length) why = 'No phone, email, Instagram or Facebook';
+    else if ((f.phone && have.phone.has(f.phone)) || (f.email && have.email.has(f.email)) || (f.ig && have.ig.has(f.ig)) || (f.fb && have.fb.has(f.fb))) why = 'Already in HQ';
+    else if (keys.some(k => seen.has(k))) why = 'Duplicate in this file';
+    else if (!msg) why = 'No message (fill the message column or the template)';
+    else if (gaps) why = 'Blank in message: ' + gaps[0];
+    keys.forEach(k => seen.add(k));
+    let id = (bs + '-' + sl(f.name).slice(0, 22) + '-' + sl(keys[0] ? keys[0].slice(1) : String(i)).slice(-10)).replace(/-+/g, '-').replace(/-$/, '');
+    while (ids.has(id)) id += 'x'; ids.add(id);
+    out.push({ i: i + 2, why, f, lead: { id, name: f.name, place: f.place, phone: f.phone, email: f.email || undefined, ig: f.ig || undefined, fb: f.fb || undefined, web: f.web || undefined, channel, msg, fu, subject: subject || undefined,
+      tags: pick(r,'tags').split(/[;|]/).map(s => s.trim()).filter(Boolean).slice(0, 4), note: pick(r,'note'), link: pick(r,'link') } });
+  });
+  return { lane, head, ok: out.filter(x => !x.why), skip: out.filter(x => x.why), total: out.length };
+}
+function vAdd(el) {
+  const lanes = CFG.lanes.filter(l => !l.archived && l.id !== 'followup');
+  if (!ADD.lane || !lanes.some(l => l.id === ADD.lane)) ADD.lane = (lanes[0] || {}).id || '';
+  const laneBatches = CRM.batches.filter(b => b.lane === ADD.lane);
+  el.innerHTML = `
+  <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Add leads</h2><a class="btn small" id="tplDl" href="#">Download the spreadsheet template</a></div>
+  <p class="small mute" style="margin:0 0 14px">Fill the template in Google Sheets or Excel (one row per business), download it as CSV, and upload it here. Or copy the rows from your sheet and paste them. Nothing is saved until you press Add.</p>
+  <div class="grid two">
+  <div class="grid" style="align-content:start">
+    <div class="card"><h3>1 · Where do they go?</h3>
+      <div class="fields"><div><label class="f">Lane</label><select class="in" id="adLane">${lanes.map(l => `<option value="${l.id}"${l.id===ADD.lane?' selected':''}>${esc(l.name)}</option>`).join('')}</select></div>
+        <div><label class="f">Batch name</label><input class="in" id="adBatch" list="adBatches" placeholder="e.g. Cornwall IG – batch 1" value="${esc(ADD.batch)}"><datalist id="adBatches">${laneBatches.map(b => `<option value="${esc(b.batch)}">`).join('')}</datalist></div></div>
+      <p class="small mute" style="margin:8px 0 0">New niche? <a href="#" id="adNewLane">Create a lane</a> first. Using an existing batch name adds these leads to that batch.</p></div>
+    <div class="card"><h3>2 · Your leads</h3>
+      <input type="file" id="adFile" accept=".csv,.tsv,.txt,text/csv" class="in">
+      ${ADD.file ? `<p class="small mute" style="margin:6px 0 0">Loaded: ${esc(ADD.file)}</p>` : ''}
+      <label class="f" style="margin-top:10px">…or paste rows from your sheet (include the header row)</label>
+      <textarea class="in" id="adText" style="min-height:110px;font-family:ui-monospace,monospace;font-size:12px" placeholder="name	place	phone	instagram	message&#10;Harbour View Lets	St Ives	447700900123	harbourviewlets	Hi Sam…">${esc(ADD.text)}</textarea>
+      <div class="fields" style="margin-top:10px"><div><label class="f">Country code for numbers starting with 0</label><input class="in" id="adCc" placeholder="e.g. 44 for UK, 61 for Australia" value="${esc(ADD.cc)}"></div></div></div>
+  </div>
+  <div class="card"><h3>3 · Message <span class="small mute">(only for rows with an empty message column)</span></h3>
+    <p class="small mute" style="margin-top:0">Write it once and HQ fills in each business: <code>{name}</code> <code>{place}</code> <code>{website}</code> <code>{owner}</code> <code>{first_name}</code>, or any column from your sheet, like <code>{note}</code>. Rows with a blank left in the message are held back, so nobody gets "Hi {owner}".</p>
+    <label class="f">First message</label><textarea class="in" id="adMsg" style="min-height:130px" placeholder="Hi {name} team, I had a look at {website}…">${esc(ADD.msg)}</textarea>
+    <div class="fields" style="margin-top:8px"><div><label class="f">Follow-up 1 (day 3)</label><textarea class="in" id="adFu1" style="min-height:70px">${esc(ADD.fu1)}</textarea></div><div><label class="f">Follow-up 2 (day 7)</label><textarea class="in" id="adFu2" style="min-height:70px">${esc(ADD.fu2)}</textarea></div></div>
+    <label class="f" style="margin-top:8px">Email subject (email leads only)</label><input class="in" id="adSubj" placeholder="Quick idea for {name}" value="${esc(ADD.subject)}"></div>
+  </div>
+  <div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">4 · Check and add</h3><span class="small" id="adErr" style="color:var(--bad)"></span></div>
+    <div id="adPrev" class="small mute" style="margin-top:8px">Your leads will be checked here as you go.</div></div>
+  ${laneBatches.length ? `<div class="card" style="margin-top:14px"><h3>Batches already in this lane</h3><table><thead><tr><th>Batch</th><th class="n">Leads</th><th>Added</th><th></th></tr></thead><tbody>${laneBatches.map(b => `<tr><td>${esc(b.batch)}</td><td class="n">${b.leads.length}</td><td class="small mute">${esc(b.added_by || '')} ${b.updated ? esc(String(b.updated).slice(0,10)) : ''}</td><td><button class="btn small" data-delb="${esc(b.id)}">Delete</button></td></tr>`).join('')}</tbody></table>
+    <p class="small mute" style="margin:6px 0 0">Deleting a batch removes its leads from the queue. Their sent and reply history stays, and comes back if you add the same leads again.</p></div>` : ''}`;
+  const keep = () => { ADD.batch = $('#adBatch').value; ADD.text = $('#adText').value; ADD.cc = $('#adCc').value; ADD.msg = $('#adMsg').value; ADD.fu1 = $('#adFu1').value; ADD.fu2 = $('#adFu2').value; ADD.subject = $('#adSubj').value; };
+  const refresh = () => { keep(); clearTimeout(vAdd.t); vAdd.t = setTimeout(drawPreview, 250); };
+  $('#adLane').onchange = e => { keep(); ADD.lane = e.target.value; render(); };
+  $('#adNewLane').onclick = e => { e.preventDefault(); keep(); laneEdit = {}; S.tab = 'lanes'; save(); render(); };
+  ['#adBatch','#adText','#adCc','#adMsg','#adFu1','#adFu2','#adSubj'].forEach(s => $(s).oninput = refresh);
+  $('#adFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; keep(); ADD.text = await f.text(); ADD.file = f.name; render(); };
+  $('#tplDl').onclick = e => { e.preventDefault(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([TEMPLATE_CSV], { type: 'text/csv' })); a.download = 'hq-leads-template.csv'; document.body.appendChild(a); a.click(); a.remove(); };
+  el.querySelectorAll('[data-delb]').forEach(b => b.onclick = async () => { if (!confirmDel(b)) return; try { await api('/api/leads?id=' + encodeURIComponent(b.dataset.delb), { method:'DELETE' }); toast('Batch deleted'); await load(true); } catch (e) { toast(e.message); } });
+  drawPreview();
+}
+function drawPreview() {
+  const box = $('#adPrev'), err = $('#adErr'); if (!box) return;
+  err.textContent = '';
+  if (!ADD.text.trim()) { box.innerHTML = 'Your leads will be checked here as you go.'; return; }
+  const P = planImport(); ADD.plan = P;
+  if (P.error) { box.innerHTML = ''; err.textContent = P.error; return; }
+  const by = {}; for (const x of P.ok) by[x.lead.channel] = (by[x.lead.channel] || 0) + 1;
+  const reasons = {}; for (const x of P.skip) reasons[x.why.replace(/:.*/, '')] = (reasons[x.why.replace(/:.*/, '')] || 0) + 1;
+  const sample = [...P.ok.slice(0, 6), ...P.skip.slice(0, 6)];
+  box.innerHTML = `<div class="row" style="gap:16px;color:var(--ink)"><span class="num" style="font-size:26px">${P.ok.length}</span><span>ready to add to <b>${esc(P.lane.name)}</b>${Object.keys(by).length ? ' · ' + Object.entries(by).map(([c,n]) => `${n} ${esc(CH[c] || c)}`).join(', ') : ''}</span>
+    ${P.skip.length ? `<span class="pill warn">${P.skip.length} held back: ${Object.entries(reasons).map(([r,n]) => `${n} ${esc(r.toLowerCase())}`).join(', ')}</span>` : ''}</div>
+    <div style="overflow:auto;margin-top:10px"><table><thead><tr><th>Row</th><th>Business</th><th>Contact</th><th>Sends on</th><th>Message</th><th></th></tr></thead><tbody>
+    ${sample.map(x => `<tr><td class="small mute">${x.i}</td><td><b>${esc(x.f.name || '—')}</b><br><span class="small mute">${esc(x.f.place)}</span></td><td class="small">${esc([x.f.phone && '+'+x.f.phone, x.f.email, x.f.ig && '@'+x.f.ig, x.f.fb && 'fb/'+x.f.fb].filter(Boolean).join(' · ') || '—')}</td>
+      <td class="small">${esc(CH[x.lead.channel] || '—')}</td><td class="small" style="max-width:420px">${esc((x.lead.msg || '').slice(0, 160))}${(x.lead.msg || '').length > 160 ? '…' : ''}</td><td>${x.why ? `<span class="pill warn">${esc(x.why)}</span>` : '<span class="pill ok">ready</span>'}</td></tr>`).join('')}
+    </tbody></table></div>
+    ${P.total > sample.length ? `<p class="small mute">Showing ${sample.length} of ${P.total} rows.</p>` : ''}
+    <div class="row" style="margin-top:10px"><button class="btn go" id="adGo"${P.ok.length ? '' : ' disabled'}>Add ${P.ok.length} lead${P.ok.length === 1 ? '' : 's'} to ${esc(P.lane.name)}</button><span class="small mute">They go straight into the send queue for everyone in this lane.</span></div>`;
+  const go = $('#adGo'); if (go) go.onclick = doImport;
+}
+async function doImport() {
+  const P = ADD.plan; if (!P || !P.ok.length) return;
+  $('#adGo').disabled = true; $('#adGo').textContent = 'Adding…';
+  try {
+    const r = await api('/api/leads', { method:'POST', body: JSON.stringify({ batch: ADD.batch.trim(), lane: P.lane.id, channel: P.lane.channel, source: 'spreadsheet', append: true, leads: P.ok.map(x => x.lead) }) });
+    toast(`${r.added} leads added`);
+    const batchId = r.id;
+    Object.assign(ADD, { text: '', file: '', plan: null });
+    await load(true);
+    S.tab = 'queue'; S.lane = P.lane.id; S.batch = batchId; S.view = 'next'; save(); render();
+  } catch (e) { $('#adErr').textContent = e.message; $('#adGo').disabled = false; $('#adGo').textContent = 'Try again'; }
 }
 
 async function load(fresh) {

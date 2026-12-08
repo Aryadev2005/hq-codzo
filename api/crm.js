@@ -1,4 +1,4 @@
-import { MEMBERS, lanesFor, auth, listAll, readJSON, putJSON, writeLog, body, memberOk, slug, STATUS_CODE, CODE_STATUS, istDate } from './_lib.js';
+import { loadLanes, MEMBERS, lanesFor, auth, listAll, readJSON, putJSON, writeLog, body, memberOk, slug, STATUS_CODE, CODE_STATUS, istDate } from './_lib.js';
 
 let cache = { at: 0, batches: null };
 export async function loadBatches(force = false) {
@@ -29,6 +29,7 @@ const COUNT = { sent: { sent: 1 }, fu1: { followups: 1 }, fu2: { followups: 1 },
 export default async function handler(req, res) {
   const user = auth(req, res, { hook: req.method === 'POST' });
   if (!user) return;
+  await loadLanes();
   const mine = lanesFor(user);
   try {
     if (req.method === 'GET') {
@@ -53,9 +54,12 @@ export default async function handler(req, res) {
       if (!memberOk(b.member)) return res.status(400).json({ error: 'Unknown member' });
       if (!user.founder && b.member !== user.name) return res.status(403).json({ error: 'You can only update leads as yourself' });
       if (Array.isArray(b.items) && !user.founder) return res.status(403).json({ error: 'Only founders can do this' });
-      const batches = await loadBatches();
       const index = new Map();
-      for (const bt of batches) for (const l of bt.leads) index.set(l.id, { ...l, lane: l.lane || bt.lane, channel: l.channel || bt.channel || 'whatsapp' });
+      const fill = bs => { index.clear(); for (const bt of bs) for (const l of bt.leads) index.set(l.id, { ...l, lane: l.lane || bt.lane, channel: l.channel || bt.channel || 'whatsapp' }); };
+      fill(await loadBatches());
+      // Leads added in the last minute may not be in this instance's cache yet.
+      const ids = Array.isArray(b.items) ? b.items.map(it => it.leadId) : [b.leadId];
+      if (ids.some(id => !index.has(id))) fill(await loadBatches(true));
 
       // Live bulk updates from automations: { live: true, member, items: [{ leadId, status, at? }] }.
       // Writes a status event when the status changes and adds the counts to the daily log.

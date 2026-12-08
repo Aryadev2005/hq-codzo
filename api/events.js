@@ -1,4 +1,4 @@
-import { auth, writeLog, body, memberOk, laneOk, CHANNELS, lanesFor } from './_lib.js';
+import { loadLanes, auth, writeLog, body, memberOk, laneOk, CHANNELS, lanesFor } from './_lib.js';
 
 // Webhook for automated senders (cron scripts, email automators).
 // POST /api/events  headers: x-pass: <your passcode>  (or x-hook: <HQ_HOOK_KEY>)
@@ -7,6 +7,7 @@ import { auth, writeLog, body, memberOk, laneOk, CHANNELS, lanesFor } from './_l
 export default async function handler(req, res) {
   const user = auth(req, res, { hook: req.method === 'POST' });
   if (!user) return;
+  await loadLanes();
   try {
     const b = req.method === 'GET' ? req.query : await body(req);
     if (!user.founder && b.member !== user.name) return res.status(403).json({ error: 'You can only log your own outreach' });
