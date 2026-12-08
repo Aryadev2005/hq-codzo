@@ -1,0 +1,11 @@
+{
+  "regions": ["bom1"],
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "codzo-outreach.vercel.app" }],
+      "destination": "https://hq.codzo.in/",
+      "permanent": false
+    }
+  ]
+}

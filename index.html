@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outreach HQ · 64 Hertz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7f5,#0c0d10);--card:light-dark(#fff,#15171c);--ink:light-dark(#0e1013,#eef0f2);--mute:light-dark(#5c626b,#9aa1ab);
+--line:light-dark(#e3e6e8,#262a31);--acc:light-dark(#0a7d48,#3ddc8c);--accbg:light-dark(#dff6ea,#11301f);--warn:light-dark(#a15c00,#f5b04a);
+--warnbg:light-dark(#fff1dc,#33250f);--bad:light-dark(#b42318,#ff7b6e);--badbg:light-dark(#fde7e5,#3a1714);--blue:light-dark(#1d5fd1,#7aa7ff);--bluebg:light-dark(#e5eefe,#14213d)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3,.num{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.01em}
+button,select,input,textarea{font:inherit;color:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:0 max(3vw,14px)}
+header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header .wrap{display:flex;align-items:center;gap:16px;min-height:58px;flex-wrap:wrap}
+header h1{font-size:19px;margin:0}
+header h1 span{color:var(--acc)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;padding:8px 12px;border-radius:8px;cursor:pointer;color:var(--mute);font-weight:600}
+nav button[aria-current=true]{background:var(--accbg);color:var(--acc)}
+.me{margin-left:auto;display:flex;gap:8px;align-items:center;color:var(--mute);font-size:13px}
+main{padding:20px 0 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.kpi .num{font-size:30px;font-weight:700;line-height:1.1}
+.kpi .lab{color:var(--mute);font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--card);padding:7px 12px;border-radius:9px;cursor:pointer;font-weight:600;font-size:14px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--mute)}
+.btn.go{background:var(--acc);color:light-dark(#fff,#04170c);border-color:var(--acc)}
+.btn.small{padding:4px 9px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+select.btn{padding-right:6px}
+input.in,textarea.in,select.in{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:8px 10px;width:100%}
+textarea.in{min-height:190px;resize:vertical;line-height:1.5}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;background:var(--line);white-space:nowrap}
+.pill.ok{background:var(--accbg);color:var(--acc)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.blue{background:var(--bluebg);color:var(--blue)}
+.mute{color:var(--mute)}.small{font-size:13px}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;min-width:70px}
+.bar i{display:block;height:100%;background:var(--acc)}
+.two{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{border:0;background:var(--card);padding:6px 11px;cursor:pointer;font-weight:600;font-size:13px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.lead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:18px}
+@media(max-width:860px){.lead{grid-template-columns:1fr}}
+.lead h2{margin:0 0 2px;font-size:22px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);align-items:center}
+.list .item.cur{background:var(--accbg);border-radius:8px}
+.list b{display:block}
+.empty{padding:30px;text-align:center;color:var(--mute)}
+.chart{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:8px}
+.chart .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:100%}
+.chart .c i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--acc)}
+.chart .c i.r{background:var(--blue)}
+.chart .c span{font-size:10px;color:var(--mute)}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;white-space:pre}
+.login{max-width:380px;margin:12vh auto}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:9px 16px;border-radius:10px;font-weight:600;opacity:0;transition:.2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+label.f{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.hide{display:none!important}
+h3{margin:0 0 10px;font-size:16px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const DAY = 864e5, FU1_GAP = 3*DAY, FU2_GAP = 4*DAY;
+const istDate = (t = Date.now()) => new Date(t + 5.5*3600e3).toISOString().slice(0,10);
+const fmtN = n => Number(n||0).toLocaleString('en-IN');
+const ago = t => { const d = Date.now()-t; if (d < 3600e3) return Math.max(1,Math.round(d/60e3))+'m ago'; if (d < DAY) return Math.round(d/3600e3)+'h ago'; return Math.round(d/DAY)+'d ago'; };
+
+let S = Object.assign({ pass:'', me:'', tab:'overview', range:'today', lane:'all', batch:'all', view:'next', q:'', mine:false }, store.get('hq2') || {});
+const save = () => store.set('hq2', { pass:S.pass, me:S.me, tab:S.tab, range:S.range, lane:S.lane, batch:S.batch, view:S.view, mine:S.mine });
+let CFG = null, LOGS = [], CRM = null, LEADS = [], cur = null, edited = {};
+
+function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1800); }
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { 'content-type':'application/json', 'x-pass': S.pass, ...(opts.headers||{}) } });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { S.pass = ''; save(); if (CFG) { CFG = null; render(); } throw new Error('Passcode needed'); }
+  if (!r.ok) throw new Error(j.error || ('HTTP '+r.status));
+  return j;
+}
+const TABS = () => [['overview','Overview'],['queue','Send queue'],['log','Log'],['feed','Feed']].concat(CFG && CFG.user.founder ? [['connect','Connect']] : []);
+const laneName = id => (CFG.lanes.find(l => l.id === id) || {name:id}).name;
+
+// ---------- lead state ----------
+function buildLeads() {
+  LEADS = [];
+  for (const b of CRM.batches) for (const l of b.leads) {
+    const s = CRM.state[l.id] || {};
+    LEADS.push({ ...l, lane: l.lane || b.lane, batch: b.batch, batchId: b.id, channel: b.channel || 'whatsapp', st: s, code: s.code || (l.pre ? 'sent' : 'todo') });
+  }
+}
+function due(l) {
+  const s = l.st, now = Date.now();
+  if (l.code === 'sent' && l.fu && l.fu[0] && s.sentAt && now - s.sentAt >= FU1_GAP) return 1;
+  if (l.code === 'fu1' && l.fu && l.fu[1] && s.fu1At && now - s.fu1At >= FU2_GAP) return 2;
+  return 0;
+}
+function msgFor(l) { if (edited[l.id] != null) return edited[l.id]; const d = due(l); return d ? l.fu[d-1] : l.msg; }
+
+// ---------- render ----------
+function render() {
+  const app = $('#app');
+  if (!S.pass || !CFG) return renderLogin(app);
+  app.innerHTML = `<header><div class="wrap">
+    <h1>Outreach <span>HQ</span></h1>
+    <nav>${TABS().map(([k,t]) => `<button data-tab="${k}" aria-current="${S.tab===k}">${t}</button>`).join('')}</nav>
+    <div class="me">Signed in as <b style="color:var(--ink)">${esc(S.me)}</b>${CFG.user.founder ? ' <span class="pill ok">founder</span>' : ''}
+    <button class="btn small" id="refresh">Refresh</button><button class="btn small" id="signout">Sign out</button></div></div></header>
+    <main><div class="wrap" id="view"></div></main>`;
+  app.querySelectorAll('nav button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; save(); render(); });
+  $('#signout').onclick = () => { S.pass = ''; CFG = null; save(); render(); };
+  $('#refresh').onclick = () => load(true);
+  if (!TABS().some(t => t[0] === S.tab)) S.tab = 'overview';
+  ({ overview: vOverview, queue: vQueue, log: vLog, feed: vFeed, connect: vConnect })[S.tab]($('#view'));
+}
+
+function renderLogin(app) {
+  app.innerHTML = `<div class="login card"><h1 style="margin-top:0">Outreach <span style="color:var(--acc)">HQ</span></h1>
+    <p class="mute">Every lane in one place: WhatsApp queues, email automations and the daily log.</p>
+    <label class="f">Your passcode</label><input class="in" id="pw" type="password" autocomplete="current-password" value="">
+    <p class="small mute" style="margin:6px 0 0">Everyone has their own passcode. Ask Aryadev if you don't have yours.</p>
+    <div style="height:14px"></div><button class="btn go" id="go">Open HQ</button> <span class="small" id="err" style="color:var(--bad)"></span></div>`;
+  const go = async () => { S.pass = $('#pw').value.trim(); save(); try { await load(); } catch (e) { $('#err').textContent = e.message === 'Passcode needed' ? 'Wrong passcode' : e.message; } };
+  $('#go').onclick = go; $('#pw').onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+
+// ---------- overview ----------
+function rangeStart() { const t = istDate(); if (S.range === 'today') return t; return istDate(Date.now() - (S.range === '7d' ? 6 : 29) * DAY); }
+function sum(rows) { const o = { sent:0, followups:0, replies:0, meetings:0, won:0, value:0 }; for (const r of rows) for (const k in o) o[k] += r[k]||0; return o; }
+function vOverview(el) {
+  const from = rangeStart(), today = istDate();
+  const rows = LOGS.filter(e => e.date >= from);
+  const t = sum(rows), rr = t.sent + t.followups ? Math.round(100 * t.replies / (t.sent + t.followups)) : 0;
+  const bySrc = k => sum(rows.filter(e => e.source === k)).sent;
+  // pipeline from queue
+  const pipe = {}; for (const l of LEADS) { const p = pipe[l.lane] || (pipe[l.lane] = { todo:0, due:0, open:0, replied:0 }); if (l.code === 'todo' && l.wa) p.todo++; if (due(l)) p.due++; if (['sent','fu1','fu2'].includes(l.code)) p.open++; if (['replied','call','won'].includes(l.code)) p.replied++; }
+  const d14 = istDate(Date.now() - 13*DAY);
+  const laneRows = CFG.lanes.filter(l => l.id !== 'followup' || rows.some(e => e.lane === 'followup')).map(l => {
+    const r = sum(rows.filter(e => e.lane === l.id)), td = sum(LOGS.filter(e => e.lane === l.id && e.date === today));
+    const target = l.owners.reduce((a,o) => a + o.target, 0);
+    const f14 = sum(LOGS.filter(e => e.lane === l.id && e.date >= d14));
+    const kill = f14.sent + f14.followups >= 300 && f14.replies === 0;
+    return { l, r, td, target, kill, p: pipe[l.id] || { todo:0, due:0, open:0, replied:0 } };
+  });
+  // team today
+  const team = CFG.members.map(m => { const target = CFG.lanes.reduce((a,l) => a + (l.owners.find(o => o.name === m)?.target || 0), 0); const r = sum(LOGS.filter(e => e.member === m && e.date === today)); return { m, target, r, logged: LOGS.some(e => e.member === m && e.date === today) }; });
+  // 14-day chart
+  const days = [...Array(14)].map((_,i) => istDate(Date.now() - (13-i)*DAY));
+  const daily = days.map(d => sum(LOGS.filter(e => e.date === d)));
+  const max = Math.max(1, ...daily.map(x => x.sent + x.followups));
+  el.innerHTML = `
+  <div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="margin:0">${CFG.user.founder ? 'All lanes' : 'Your lanes'}</h2>
+    <div class="seg">${[['today','Today'],['7d','7 days'],['30d','30 days']].map(([k,t]) => `<button data-r="${k}" aria-pressed="${S.range===k}">${t}</button>`).join('')}</div></div>
+  <div class="grid kpis">
+    ${[['New outreach',t.sent],['Follow-ups',t.followups],['Replies',t.replies],['Reply rate',rr+'%'],['Calls booked',t.meetings],['Won',t.won],['₹ won','₹'+fmtN(t.value)]].map(([a,b]) => `<div class="card kpi"><div class="num">${typeof b==='number'?fmtN(b):b}</div><div class="lab">${a}</div></div>`).join('')}
+  </div>
+  <p class="small mute" style="margin:8px 2px 18px">New outreach by source: ${fmtN(bySrc('crm'))} from the send queue · ${fmtN(bySrc('webhook'))} from automations · ${fmtN(bySrc('manual'))} logged by hand.</p>
+  <div class="card" style="margin-bottom:14px"><h3>Lanes</h3><div style="overflow:auto"><table>
+    <thead><tr><th>Lane</th><th>Owners</th><th class="n">Today vs target</th><th class="n">Sent</th><th class="n">Follow-ups</th><th class="n">Replies</th><th class="n">Reply %</th><th class="n">Calls</th><th class="n">Won</th><th>Queue</th></tr></thead>
+    <tbody>${laneRows.map(({l,r,td,target,kill,p}) => { const pct = target ? Math.min(100, Math.round(100*td.sent/target)) : 0; const rrl = r.sent + r.followups ? Math.round(100*r.replies/(r.sent+r.followups)) : null; return `<tr>
+      <td><b>${esc(l.name)}</b>${kill ? ' <span class="pill bad">300+ touches, 0 replies: change offer</span>' : ''}</td>
+      <td class="small">${l.owners.map(o => esc(o.name)+' '+o.target).join(', ') || '<span class="mute">—</span>'}</td>
+      <td class="n">${target ? `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><span>${td.sent}/${target}</span><div class="bar" style="width:70px"><i style="width:${pct}%"></i></div></div>` : (td.sent || '—')}</td>
+      <td class="n">${fmtN(r.sent)}</td><td class="n">${fmtN(r.followups)}</td><td class="n">${fmtN(r.replies)}</td><td class="n">${rrl==null?'—':rrl+'%'}</td><td class="n">${r.meetings}</td><td class="n">${r.won}</td>
+      <td class="small">${p.todo || p.due || p.open ? `<a href="#" data-goq="${l.id}">${p.todo} to send · ${p.due} follow-ups due</a>` : '<span class="mute">—</span>'}</td></tr>`; }).join('')}</tbody></table></div></div>
+  <div class="grid two">
+    <div class="card"><h3>Last 14 days</h3><div class="chart">${daily.map((x,i) => `<div class="c" title="${days[i]}: ${x.sent} new, ${x.followups} follow-ups, ${x.replies} replies"><i style="height:${100*(x.sent+x.followups)/max}%"></i><span>${days[i].slice(8)}</span></div>`).join('')}</div><p class="small mute" style="margin:8px 0 0">New outreach + follow-ups per day, all lanes and sources.</p></div>
+    ${CFG.user.founder ? '' : '<!--'}<div class="card"><h3>Team today</h3><table><tbody>${team.map(x => `<tr><td><b>${esc(x.m)}</b></td><td class="n">${x.r.sent}${x.target ? '/'+x.target : ''} sent</td><td class="n">${x.r.replies} replies</td><td>${x.logged ? '<span class="pill ok">active</span>' : '<span class="pill warn">nothing yet</span>'}</td></tr>`).join('')}</tbody></table></div>${CFG.user.founder ? '' : '-->'}
+  </div>`;
+  el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { S.range = b.dataset.r; save(); render(); });
+  el.querySelectorAll('[data-goq]').forEach(a => a.onclick = e => { e.preventDefault(); S.lane = a.dataset.goq; S.batch = 'all'; S.tab = 'queue'; S.view = 'next'; save(); render(); });
+}
+
+// ---------- queue ----------
+const VIEWS = [['next','To send'],['due','Follow-ups due'],['hot','Replied & calls'],['open','Waiting'],['all','All']];
+const PILL = { todo:'', sent:'blue', fu1:'blue', fu2:'blue', replied:'ok', call:'ok', won:'ok', no:'bad', skip:'' };
+function filtered() {
+  const q = S.q.trim().toLowerCase();
+  return LEADS.filter(l => (S.lane === 'all' || l.lane === S.lane) && (S.batch === 'all' || l.batchId === S.batch)
+    && (!q || (l.name+' '+l.place+' '+(l.tags||[]).join(' ')).toLowerCase().includes(q))
+    && (!S.mine || l.st.owner === S.me || l.st.by === S.me)
+    && ({ next: l.code === 'todo', due: !!due(l), hot: ['replied','call','won'].includes(l.code), open: ['sent','fu1','fu2'].includes(l.code) && !due(l), all: true })[S.view]);
+}
+function vQueue(el) {
+  const lanesWithLeads = [...new Set(LEADS.map(l => l.lane))];
+  const batches = CRM.batches.filter(b => S.lane === 'all' || b.lane === S.lane || b.leads.some(l => l.lane === S.lane));
+  const list = filtered();
+  const sortable = S.view === 'next' ? [...list].sort((a,b) => (b.wa - a.wa)) : list;
+  if (!cur || !sortable.find(l => l.id === cur)) cur = sortable.find(l => l.wa)?.id || sortable[0]?.id || null;
+  const L = LEADS.find(l => l.id === cur);
+  const counts = Object.fromEntries(VIEWS.map(([k]) => [k, LEADS.filter(l => (S.lane==='all'||l.lane===S.lane) && (S.batch==='all'||l.batchId===S.batch) && ({ next: l.code==='todo', due: !!due(l), hot: ['replied','call','won'].includes(l.code), open: ['sent','fu1','fu2'].includes(l.code) && !due(l), all: true })[k]).length]));
+  const sentToday = LOGS.filter(e => e.member === S.me && e.date === istDate() && e.source === 'crm').reduce((a,e) => a + e.sent, 0);
+  el.innerHTML = `
+  <div class="row" style="margin-bottom:12px">
+    <select class="btn" id="fLane"><option value="all">All lanes</option>${CFG.lanes.filter(l => lanesWithLeads.includes(l.id)).map(l => `<option value="${l.id}"${S.lane===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select>
+    <select class="btn" id="fBatch"><option value="all">All batches</option>${batches.map(b => `<option value="${b.id}"${S.batch===b.id?' selected':''}>${esc(b.batch)} (${b.leads.length})</option>`).join('')}</select>
+    <div class="seg">${VIEWS.map(([k,t]) => `<button data-v="${k}" aria-pressed="${S.view===k}">${t} <span class="mute">${counts[k]}</span></button>`).join('')}</div>
+    <label class="small row" style="gap:5px"><input type="checkbox" id="fMine"${S.mine?' checked':''}> Only mine</label>
+    <input class="in" id="fQ" placeholder="Search name, town, tag" style="width:220px" value="${esc(S.q)}">
+    <span class="small mute" style="margin-left:auto">You've sent ${sentToday} from the queue today · keep it under ~40 new chats a day per number</span>
+  </div>
+  ${L ? leadCard(L) : `<div class="card empty">${!CRM.batches.length ? (CFG.user.founder ? 'No leads in HQ yet. Open each old WhatsApp queue page, click <b>Move this queue to Outreach HQ</b>, and paste it under Connect.' : 'No leads in your lanes yet. Log your outreach under Log.') : 'Nothing in this view. ' + (S.view==='due' ? 'No follow-ups are due yet.' : '')}</div>`}
+  <div class="card list" style="margin-top:14px"><h3>${esc(VIEWS.find(v=>v[0]===S.view)[1])} · ${sortable.length}</h3>
+    ${sortable.slice(0, 300).map(l => `<div class="item${l.id===cur?' cur':''}"><div><b>${esc(l.name)}</b><span class="small mute">${esc(l.place)} · ${esc(l.batch)}${l.wa ? '' : ' · no WhatsApp number'}${l.st.by ? ' · '+esc(l.st.status||'')+' by '+esc(l.st.by)+' '+ago(l.st.at) : ''}</span></div>
+      <div class="row"><span class="pill ${PILL[l.code]||''}">${esc(due(l) ? 'Follow-up '+due(l)+' due' : (CRM.state[l.id]?.status || (l.code==='sent'?'Sent':'To send')))}</span><button class="btn small" data-load="${l.id}">Open</button></div></div>`).join('') || '<div class="empty">No leads here.</div>'}
+    ${sortable.length > 300 ? `<p class="small mute">Showing first 300. Narrow by batch or search.</p>` : ''}
+  </div>`;
+  $('#fLane').onchange = e => { S.lane = e.target.value; S.batch = 'all'; cur = null; save(); render(); };
+  $('#fBatch').onchange = e => { S.batch = e.target.value; cur = null; save(); render(); };
+  $('#fMine').onchange = e => { S.mine = e.target.checked; cur = null; save(); render(); };
+  $('#fQ').oninput = e => { S.q = e.target.value; clearTimeout(vQueue.t); vQueue.t = setTimeout(() => { cur = null; render(); const i = $('#fQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
+  el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { S.view = b.dataset.v; cur = null; save(); render(); });
+  el.querySelectorAll('[data-load]').forEach(b => b.onclick = () => { cur = b.dataset.load; render(); window.scrollTo({ top:0, behavior:'smooth' }); });
+  if (L) wireCard(L);
+}
+function leadCard(l) {
+  const d = due(l), msg = msgFor(l);
+  const step = d ? `Follow-up ${d}` : l.code === 'todo' ? 'First message' : 'Message';
+  const markAs = d === 1 ? 'Follow-up 1' : d === 2 ? 'Follow-up 2' : 'Sent';
+  const hist = l.st.n ? `${esc(l.st.status)} by ${esc(l.st.by)} ${ago(l.st.at)}` : 'Not contacted yet';
+  return `<div class="card lead">
+    <div>
+      <div class="small mute">${esc(laneName(l.lane))} · ${esc(l.batch)}</div>
+      <h2>${esc(l.name)}</h2><div class="mute">${esc(l.place)}</div>
+      <div class="tags">${(l.tags||[]).map(t => `<span class="pill">${esc(t)}</span>`).join('')}${l.wa ? '' : '<span class="pill warn">No WhatsApp number</span>'}</div>
+      ${l.note ? `<p class="small">${esc(l.note)}</p>` : ''}
+      <p class="small"><b>${l.phone ? '+'+esc(l.phone) : 'No phone'}</b>${l.link ? ` · <a href="${esc(l.link)}" target="_blank" rel="noopener">Their demo</a>` : ''}</p>
+      <p class="small mute">${hist}</p>
+      <div class="row" style="margin-top:10px"><label class="small mute">Set status</label>
+        <select class="btn small" id="stSel">${CFG.statuses.map(s => `<option${(CRM.state[l.id]?.status||'To send')===s?' selected':''}>${s}</option>`).join('')}</select>
+        <button class="btn small" id="stSave">Save</button></div>
+    </div>
+    <div>
+      <div class="row" style="justify-content:space-between;margin-bottom:6px"><b>${step}</b><span class="small mute">Edits only change this send</span></div>
+      <textarea class="in" id="msg">${esc(msg)}</textarea>
+      <div class="row" style="margin-top:10px">
+        ${l.wa ? `<a class="btn go" id="openWa" href="https://wa.me/${esc(l.phone)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Open in WhatsApp</a>` : ''}
+        <button class="btn" id="copy">Copy message</button>
+        <button class="btn${l.wa?'':' go'}" id="mark">Mark ${markAs.toLowerCase()} ✓</button>
+        <button class="btn small" id="skip" title="Wrong number, duplicate, not a fit">Skip</button>
+      </div>
+      <p class="small mute" style="margin:8px 0 0">Marking it logs one ${d ? 'follow-up' : 'new outreach'} for ${esc(S.me)} in ${esc(laneName(l.lane))}, so you don't need to log it by hand.</p>
+    </div></div>`;
+}
+function wireCard(l) {
+  const ta = $('#msg');
+  ta.oninput = () => { edited[l.id] = ta.value; const a = $('#openWa'); if (a) a.href = `https://wa.me/${l.phone}?text=${encodeURIComponent(ta.value)}`; };
+  $('#copy').onclick = async () => { try { await navigator.clipboard.writeText(ta.value); toast('Copied'); } catch { ta.select(); toast('Select and copy'); } };
+  const d = due(l);
+  $('#mark').onclick = () => setStatus(l, d === 1 ? 'Follow-up 1' : d === 2 ? 'Follow-up 2' : 'Sent', true);
+  $('#skip').onclick = () => setStatus(l, 'Skip', true);
+  $('#stSave').onclick = () => setStatus(l, $('#stSel').value, false);
+}
+async function setStatus(l, status, advance) {
+  const btns = document.querySelectorAll('.lead button'); btns.forEach(b => b.disabled = true);
+  try {
+    const r = await api('/api/crm', { method:'POST', body: JSON.stringify({ leadId: l.id, status, member: S.me }) });
+    const code = { 'To send':'todo','Sent':'sent','Follow-up 1':'fu1','Follow-up 2':'fu2','Replied':'replied','Call booked':'call','Won':'won','Not interested':'no','Skip':'skip' }[status];
+    const s = CRM.state[l.id] || (CRM.state[l.id] = { n:0 });
+    s.n++; s.status = status; s.code = code; s.at = r.at; s.by = S.me;
+    if (code === 'sent' && !s.sentAt) { s.sentAt = r.at; s.owner = S.me; }
+    if (code === 'fu1') s.fu1At = r.at; if (code === 'fu2') s.fu2At = r.at;
+    if (r.logged) { const k = { sent:'sent', fu1:'followups', fu2:'followups', replied:'replies', call:'meetings', won:'won' }[code]; LOGS.unshift({ id:'local', date: istDate(), member:S.me, lane:l.lane, channel:'whatsapp', source:'crm', at:new Date().toISOString(), sent:0, followups:0, replies:0, meetings:0, won:0, value:0, [k]:1 }); }
+    delete edited[l.id]; buildLeads(); toast(status + ' ✓');
+    if (advance) cur = null;
+    render();
+  } catch (e) { toast(e.message); btns.forEach(b => b.disabled = false); }
+}
+
+// ---------- log ----------
+function vLog(el) {
+  el.innerHTML = `<div class="grid two"><div class="card"><h3>Log outreach by hand</h3>
+    <p class="small mute" style="margin-top:0">Only for work outside the send queue and automations (LinkedIn, Instagram DMs, calls, walk-ins, emails you sent yourself). Anything you mark in the send queue is already counted.</p>
+    <div class="fields"><div><label class="f">Who</label><select class="in" id="lMember">${CFG.members.map(m => `<option${m===S.me?' selected':''}>${esc(m)}</option>`).join('')}</select></div>
+      <div><label class="f">Date</label><input class="in" type="date" id="lDate" value="${istDate()}"></div></div>
+    <div class="fields" style="margin-top:10px"><div><label class="f">Lane</label><select class="in" id="lLane">${CFG.lanes.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></div>
+      <div><label class="f">Channel</label><select class="in" id="lChan">${CFG.channels.map(c => `<option>${c}</option>`).join('')}</select></div></div>
+    <div class="fields" style="margin-top:10px">${[['sent','New outreach'],['followups','Follow-ups'],['replies','Replies'],['meetings','Calls booked'],['won','Deals won'],['value','₹ value won']].map(([k,t]) => `<div><label class="f">${t}</label><input class="in" type="number" min="0" id="l_${k}" value="0"></div>`).join('')}</div>
+    <div style="margin-top:10px"><label class="f">Notes</label><textarea class="in" id="lNotes" style="min-height:80px" placeholder="Who replied, what they said, next step"></textarea></div>
+    <div class="row" style="margin-top:12px"><button class="btn go" id="lSave">Save log</button><span class="small mute" id="lMsg"></span></div></div>
+    <div class="card"><h3>Your last 7 days</h3>${(() => { const rows = LOGS.filter(e => e.member === S.me && e.date >= istDate(Date.now()-6*DAY)); const t = sum(rows); return `<table><tbody>${[['New outreach',t.sent],['Follow-ups',t.followups],['Replies',t.replies],['Calls booked',t.meetings],['Won',t.won]].map(([a,b]) => `<tr><td>${a}</td><td class="n"><b>${b}</b></td></tr>`).join('')}</tbody></table>`; })()}</div></div>`;
+  $('#lSave').onclick = async () => {
+    const b = { member: $('#lMember').value, date: $('#lDate').value, lane: $('#lLane').value, channel: $('#lChan').value, notes: $('#lNotes').value };
+    for (const k of ['sent','followups','replies','meetings','won','value']) b[k] = +$('#l_'+k).value || 0;
+    if (!['sent','followups','replies','meetings','won'].some(k => b[k])) { $('#lMsg').textContent = 'Add at least one number.'; return; }
+    $('#lSave').disabled = true;
+    try { await api('/api/logs', { method:'POST', body: JSON.stringify(b) }); toast('Logged'); await load(); S.tab = 'log'; render(); }
+    catch (e) { $('#lMsg').textContent = e.message; $('#lSave').disabled = false; }
+  };
+}
+
+// ---------- feed ----------
+function vFeed(el) {
+  const rows = LOGS.slice(0, 150);
+  el.innerHTML = `<div class="card"><h3>Recent activity</h3><div style="overflow:auto"><table><thead><tr><th>When</th><th>Who</th><th>Lane</th><th>Source</th><th class="n">New</th><th class="n">F/up</th><th class="n">Replies</th><th class="n">Calls</th><th class="n">Won</th><th>Notes</th><th></th></tr></thead><tbody>
+  ${rows.map(e => `<tr><td class="small">${e.date}<br><span class="mute">${new Date(e.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span></td><td>${esc(e.member)}</td><td class="small">${esc(laneName(e.lane))}<br><span class="mute">${esc(e.channel)}</span></td>
+    <td><span class="pill ${e.source==='crm'?'blue':e.source==='webhook'?'ok':''}">${e.source==='crm'?'queue':e.source==='webhook'?'automation':'manual'}</span></td>
+    <td class="n">${e.sent||''}</td><td class="n">${e.followups||''}</td><td class="n">${e.replies||''}</td><td class="n">${e.meetings||''}</td><td class="n">${e.won||''}</td><td class="small">${esc(e.notes||'')}</td>
+    <td>${e.source==='manual' && e.id !== 'local' && (CFG.user.founder || e.member === S.me) ? `<button class="btn small" data-del="${esc(e.id)}">Delete</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="11" class="empty">Nothing logged yet.</td></tr>'}
+  </tbody></table></div></div>`;
+  el.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (!confirmDel(b)) return; try { await api('/api/logs?id='+encodeURIComponent(b.dataset.del), { method:'DELETE' }); toast('Deleted'); await load(); } catch (e) { toast(e.message); } });
+}
+function confirmDel(b) { if (b.dataset.armed) return true; b.dataset.armed = 1; b.textContent = 'Sure?'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Delete'; }, 3000); return false; }
+
+// ---------- connect ----------
+function vConnect(el) {
+  const origin = location.origin;
+  el.innerHTML = `<div class="grid two">
+  <div class="card"><h3>Plug an automation in</h3>
+    <p class="small">Any script that sends outreach (the Aussie reactivation emails, Instivera emails, cron jobs) reports to HQ with one HTTP call. Send counts after each batch, and a reply count whenever your reply-checker finds one. It shows up in Overview under its lane.</p>
+    <pre>curl -X POST ${origin}/api/events \\
+  -H "content-type: application/json" \\
+  -H "x-pass: $HQ_PASSCODE" \\
+  -d '{"member":"Aryadev","lane":"aussie","channel":"email","sent":64,"note":"batch 3"}'</pre>
+    <p class="small"><b>Python</b> (drop into the sender after each run):</p>
+    <pre>import os, requests
+def hq(lane, member="Aryadev", **counts):
+    requests.post("${origin}/api/events",
+        headers={"x-pass": os.environ["HQ_PASSCODE"]},
+        json={"member": member, "lane": lane, "channel": "email", **counts},
+        timeout=10)
+
+hq("aussie", sent=64)            # after first emails go out
+hq("aussie", followups=40)       # after follow-ups
+hq("aussie", replies=1, note="Smith Roofing asked for price")</pre>
+    <p class="small"><b>Node:</b></p>
+    <pre>await fetch("${origin}/api/events", { method: "POST",
+  headers: { "content-type": "application/json", "x-pass": process.env.HQ_PASSCODE },
+  body: JSON.stringify({ member: "Aryadev", lane: "instivera", channel: "email", sent: 50 }) });</pre>
+    <p class="small mute">Fields: member, lane, channel (default email), sent, followups, replies, meetings, won, value (₹), note, date (YYYY-MM-DD, default today IST). HQ_PASSCODE is the passcode of the person the script logs for (or use the write-only HQ key as an x-hook header). Keep it in an environment variable, never in the repo.</p>
+    <table><thead><tr><th>Lane id</th><th>Lane</th></tr></thead><tbody>${CFG.lanes.map(l => `<tr><td><code>${l.id}</code></td><td class="small">${esc(l.name)}</td></tr>`).join('')}</tbody></table>
+  </div>
+  <div class="grid" style="align-content:start">
+  <div class="card"><h3>Add a new WhatsApp batch</h3>
+    <p class="small">New queues go straight into HQ instead of a separate page: <code>POST /api/leads</code> with a batch name, a lane and the leads. Ask Claude to "add this batch to Outreach HQ" and it will push them here.</p>
+    <pre>{"batch":"Dubai salons 1","lane":"local","leads":[
+  {"id":"glow-jlt","name":"Glow Salon","place":"JLT, Dubai",
+   "phone":"9715xxxxxxxx","msg":"Hi …","fu":["Day-3 nudge…"],
+   "tags":["salon"],"link":"https://…"}]}</pre>
+    <table><thead><tr><th>Batch</th><th>Lane</th><th class="n">Leads</th></tr></thead><tbody>${CRM.batches.map(b => `<tr><td>${esc(b.batch)}</td><td class="small">${esc(laneName(b.lane))}</td><td class="n">${b.leads.length}</td></tr>`).join('')}</tbody></table>
+  </div>
+  <div class="card"><h3>Move an old queue page into HQ</h3>
+    <p class="small">Each old WhatsApp queue page now has a <b>Move this queue to Outreach HQ</b> button at the bottom. Click it in the browser where you ticked leads, paste here, and press Move. The leads land in the send queue, and your ticks come with them, so nobody messages a lead twice. Moving the same page again is safe: leads already worked in HQ keep their HQ status.</p>
+    <textarea class="in" id="imp" style="min-height:90px" placeholder='Paste what the old queue page copied'></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn go" id="impGo">Move into HQ</button><span class="small mute" id="impMsg"></span></div>
+  </div>
+  </div></div></div>`;
+  $('#impGo').onclick = async () => {
+    let j; try { j = JSON.parse($('#imp').value.trim()); } catch { $('#impMsg').textContent = 'That is not the text the queue page copied.'; return; }
+    if (!j || !j.hq || !j.batch || !Array.isArray(j.batch.leads)) { $('#impMsg').textContent = 'That is not the text the queue page copied.'; return; }
+    $('#impGo').disabled = true; $('#impMsg').textContent = 'Moving…';
+    try {
+      const b = await api('/api/leads', { method:'POST', body: JSON.stringify(j.batch) });
+      const items = mapTicks(j);
+      let r = { imported:0, skipped:0 };
+      if (items.length) r = await api('/api/crm', { method:'POST', body: JSON.stringify({ member:S.me, items }) });
+      await load(true); S.tab = 'connect'; render();
+      $('#impMsg').textContent = `${j.batch.batch}: ${b.count} leads in HQ, ${r.imported} ticks carried over.`;
+    } catch (e) { $('#impMsg').textContent = e.message; $('#impGo').disabled = false; }
+  };
+}
+// Map each old page's saved state to HQ lead ids + statuses
+function normStatus(v) {
+  const s = String(v || '').toLowerCase();
+  if (!s || s === 'todo' || s.startsWith('to send')) return null;
+  if (s.startsWith('won')) return 'Won';
+  if (s.startsWith('call')) return 'Call booked';
+  if (s.startsWith('repl')) return 'Replied';
+  if (s === 'no' || s.startsWith('not')) return 'Not interested';
+  if (s.startsWith('sent') || s.startsWith('open') || s === 'done' || s === 'true') return 'Sent';
+  return null;
+}
+function mapTicks(j) {
+  const q = j.queue, d = j.ticks || {}, out = [];
+  const byK = Object.fromEntries(j.batch.leads.map(l => [String(l.k), l.id]));
+  const push = (k, status, at) => { const id = byK[String(k)]; if (id && status) out.push({ leadId: id, status, at }); };
+  const ts = v => { const n = typeof v === 'number' ? v : Date.parse(v); return Number.isFinite(n) ? n : undefined; };
+  if (q === 'pilates') for (const [k, it] of Object.entries(d.items || {})) push(k, normStatus(it.status), ts(it.sentOn));
+  if (q === 'uktrades') for (const [k, it] of Object.entries(d.leads || {})) push(k, normStatus(it.status), ts(it.sentAt));
+  if (q === 'send') for (const [k, it] of Object.entries(d || {})) push(k, normStatus(it.st), ts(it.day));
+  if (q === 'nwtrades') for (const [k, it] of Object.entries(d || {})) { const s = it.sent || []; const st = it.outcome ? normStatus(it.outcome) : s[2] ? 'Follow-up 2' : s[1] ? 'Follow-up 1' : s[0] ? 'Sent' : null; push(k, st, ts(s[2] || s[1] || s[0])); }
+  if (q === 'nursery') for (const [k, it] of Object.entries(d || {})) push(k, normStatus(it.st || it.status || it.outcome), ts(it.at));
+  if (q === 'kuwait') for (const [k, v] of Object.entries(d || {})) if (v) push(k, 'Sent');
+  // leads the old page marked as already sent (no tick needed)
+  for (const l of j.batch.leads) if (l.pre && !out.some(o => o.leadId === l.id)) out.push({ leadId: l.id, status: l.pre });
+  return out;
+}
+
+async function load(fresh) {
+  const [cfg, logs, crm] = await Promise.all([api('/api/login'), api('/api/logs?days=60'), api('/api/crm' + (fresh ? '?fresh=1' : ''))]);
+  CFG = cfg; LOGS = logs.entries; CRM = crm; buildLeads();
+  S.me = CFG.user.name;
+  save(); render(); if (fresh) toast('Up to date');
+}
+render();
+if (S.pass) load().catch(() => render());
+setInterval(() => { if (S.pass && document.visibilityState === 'visible' && S.tab === 'overview') load().catch(() => {}); }, 120e3);
+})();
+</script>
+</body>
+</html>
