@@ -90,8 +90,8 @@ const istDate = (t = Date.now()) => new Date(t + 5.5*3600e3).toISOString().slice
 const fmtN = n => Number(n||0).toLocaleString('en-IN');
 const ago = t => { const d = Date.now()-t; if (d < 3600e3) return Math.max(1,Math.round(d/60e3))+'m ago'; if (d < DAY) return Math.round(d/3600e3)+'h ago'; return Math.round(d/DAY)+'d ago'; };
 
-let S = Object.assign({ pass:'', me:'', tab:'overview', range:'today', lane:'all', batch:'all', view:'next', q:'', mine:false }, store.get('hq2') || {});
-const save = () => store.set('hq2', { pass:S.pass, me:S.me, tab:S.tab, range:S.range, lane:S.lane, batch:S.batch, view:S.view, mine:S.mine });
+let S = Object.assign({ pass:'', me:'', tab:'overview', range:'today', lane:'all', batch:'all', view:'next', q:'', mine:false, gmail:'' }, store.get('hq2') || {});
+const save = () => store.set('hq2', { pass:S.pass, me:S.me, tab:S.tab, range:S.range, lane:S.lane, batch:S.batch, view:S.view, mine:S.mine, gmail:S.gmail });
 let CFG = null, LOGS = [], CRM = null, LEADS = [], cur = null, edited = {};
 
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1800); }
@@ -110,8 +110,25 @@ function buildLeads() {
   LEADS = [];
   for (const b of CRM.batches) for (const l of b.leads) {
     const s = CRM.state[l.id] || {};
-    LEADS.push({ ...l, lane: l.lane || b.lane, batch: b.batch, batchId: b.id, channel: b.channel || 'whatsapp', st: s, code: s.code || (l.pre ? 'sent' : 'todo') });
+    LEADS.push({ ...l, lane: l.lane || b.lane, batch: b.batch, batchId: b.id, channel: l.channel || b.channel || 'whatsapp', st: s, code: s.code || (l.pre ? 'sent' : 'todo') });
   }
+}
+// ---------- channels ----------
+const CH = { whatsapp:'WhatsApp', email:'Email', instagram:'Instagram', messenger:'Messenger' };
+const routes = l => [l.wa && 'whatsapp', l.email && 'email', l.ig && 'instagram', l.fb && 'messenger'].filter(Boolean);
+const reachable = l => routes(l).length > 0;
+const waHref = (l, m) => `https://wa.me/${l.phone}?text=${encodeURIComponent(m)}`;
+const gmHref = (l, su, m) => `https://mail.google.com/mail/?${S.gmail ? 'authuser='+encodeURIComponent(S.gmail)+'&' : ''}view=cm&fs=1&to=${encodeURIComponent(l.email)}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(m)}`;
+const igHref = l => `https://ig.me/m/${encodeURIComponent(l.ig)}`;
+const fbHref = l => `https://m.me/${encodeURIComponent(l.fb)}`;
+const subjFor = l => edited['su:'+l.id] ?? (l.subject || (l.name ? l.name + ' + Codzo' : 'Quick idea'));
+function contactLine(l) {
+  const bits = [];
+  if (l.phone) bits.push('+'+esc(l.phone));
+  if (l.email) bits.push(esc(l.email));
+  if (l.ig) bits.push('IG @'+esc(l.ig));
+  if (l.fb) bits.push('fb.com/'+esc(l.fb));
+  return bits.join(' · ') || 'No contact';
 }
 function due(l) {
   const s = l.st, now = Date.now();
@@ -157,7 +174,7 @@ function vOverview(el) {
   const t = sum(rows), rr = t.sent + t.followups ? Math.round(100 * t.replies / (t.sent + t.followups)) : 0;
   const bySrc = k => sum(rows.filter(e => e.source === k)).sent;
   // pipeline from queue
-  const pipe = {}; for (const l of LEADS) { const p = pipe[l.lane] || (pipe[l.lane] = { todo:0, due:0, open:0, replied:0 }); if (l.code === 'todo' && l.wa) p.todo++; if (due(l)) p.due++; if (['sent','fu1','fu2'].includes(l.code)) p.open++; if (['replied','call','won'].includes(l.code)) p.replied++; }
+  const pipe = {}; for (const l of LEADS) { const p = pipe[l.lane] || (pipe[l.lane] = { todo:0, due:0, open:0, replied:0 }); if (l.code === 'todo' && reachable(l)) p.todo++; if (due(l)) p.due++; if (['sent','fu1','fu2'].includes(l.code)) p.open++; if (['replied','call','won'].includes(l.code)) p.replied++; }
   const d14 = istDate(Date.now() - 13*DAY);
   const laneRows = CFG.lanes.filter(l => l.id !== 'followup' || rows.some(e => e.lane === 'followup')).map(l => {
     const r = sum(rows.filter(e => e.lane === l.id)), td = sum(LOGS.filter(e => e.lane === l.id && e.date === today));
@@ -201,7 +218,7 @@ const PILL = { todo:'', sent:'blue', fu1:'blue', fu2:'blue', replied:'ok', call:
 function filtered() {
   const q = S.q.trim().toLowerCase();
   return LEADS.filter(l => (S.lane === 'all' || l.lane === S.lane) && (S.batch === 'all' || l.batchId === S.batch)
-    && (!q || (l.name+' '+l.place+' '+(l.tags||[]).join(' ')).toLowerCase().includes(q))
+    && (!q || (l.name+' '+l.place+' '+(l.tags||[]).join(' ')+' '+(l.email||'')+' '+(l.ig||'')).toLowerCase().includes(q))
     && (!S.mine || l.st.owner === S.me || l.st.by === S.me)
     && ({ next: l.code === 'todo', due: !!due(l), hot: ['replied','call','won'].includes(l.code), open: ['sent','fu1','fu2'].includes(l.code) && !due(l), all: true })[S.view]);
 }
@@ -209,8 +226,8 @@ function vQueue(el) {
   const lanesWithLeads = [...new Set(LEADS.map(l => l.lane))];
   const batches = CRM.batches.filter(b => S.lane === 'all' || b.lane === S.lane || b.leads.some(l => l.lane === S.lane));
   const list = filtered();
-  const sortable = S.view === 'next' ? [...list].sort((a,b) => (b.wa - a.wa)) : list;
-  if (!cur || !sortable.find(l => l.id === cur)) cur = sortable.find(l => l.wa)?.id || sortable[0]?.id || null;
+  const sortable = S.view === 'next' ? [...list].sort((a,b) => (reachable(b) - reachable(a))) : list;
+  if (!cur || !sortable.find(l => l.id === cur)) cur = sortable.find(reachable)?.id || sortable[0]?.id || null;
   const L = LEADS.find(l => l.id === cur);
   const counts = Object.fromEntries(VIEWS.map(([k]) => [k, LEADS.filter(l => (S.lane==='all'||l.lane===S.lane) && (S.batch==='all'||l.batchId===S.batch) && ({ next: l.code==='todo', due: !!due(l), hot: ['replied','call','won'].includes(l.code), open: ['sent','fu1','fu2'].includes(l.code) && !due(l), all: true })[k]).length]));
   const sentToday = LOGS.filter(e => e.member === S.me && e.date === istDate() && e.source === 'crm').reduce((a,e) => a + e.sent, 0);
@@ -220,12 +237,12 @@ function vQueue(el) {
     <select class="btn" id="fBatch"><option value="all">All batches</option>${batches.map(b => `<option value="${b.id}"${S.batch===b.id?' selected':''}>${esc(b.batch)} (${b.leads.length})</option>`).join('')}</select>
     <div class="seg">${VIEWS.map(([k,t]) => `<button data-v="${k}" aria-pressed="${S.view===k}">${t} <span class="mute">${counts[k]}</span></button>`).join('')}</div>
     <label class="small row" style="gap:5px"><input type="checkbox" id="fMine"${S.mine?' checked':''}> Only mine</label>
-    <input class="in" id="fQ" placeholder="Search name, town, tag" style="width:220px" value="${esc(S.q)}">
-    <span class="small mute" style="margin-left:auto">You've sent ${sentToday} from the queue today · keep it under ~40 new chats a day per number</span>
+    <input class="in" id="fQ" placeholder="Search name, town, tag, email, @handle" style="width:220px" value="${esc(S.q)}">
+    <span class="small mute" style="margin-left:auto">You've sent ${sentToday} from the queue today · keep WhatsApp under ~40 new chats a day per number</span>
   </div>
   ${L ? leadCard(L) : `<div class="card empty">${!CRM.batches.length ? (CFG.user.founder ? 'No leads in HQ yet. Open each old WhatsApp queue page, click <b>Move this queue to Outreach HQ</b>, and paste it under Connect.' : 'No leads in your lanes yet. Log your outreach under Log.') : 'Nothing in this view. ' + (S.view==='due' ? 'No follow-ups are due yet.' : '')}</div>`}
   <div class="card list" style="margin-top:14px"><h3>${esc(VIEWS.find(v=>v[0]===S.view)[1])} · ${sortable.length}</h3>
-    ${sortable.slice(0, 300).map(l => `<div class="item${l.id===cur?' cur':''}"><div><b>${esc(l.name)}</b><span class="small mute">${esc(l.place)} · ${esc(l.batch)}${l.wa ? '' : ' · no WhatsApp number'}${l.st.by ? ' · '+esc(l.st.status||'')+' by '+esc(l.st.by)+' '+ago(l.st.at) : ''}</span></div>
+    ${sortable.slice(0, 300).map(l => `<div class="item${l.id===cur?' cur':''}"><div><b>${esc(l.name)}</b><span class="small mute">${esc(l.place)} · ${esc(l.batch)} · ${esc(CH[l.channel] || l.channel)}${reachable(l) ? '' : ' · no contact'}${l.st.by ? ' · '+esc(l.st.status||'')+' by '+esc(l.st.by)+' '+ago(l.st.at) : ''}</span></div>
       <div class="row"><span class="pill ${PILL[l.code]||''}">${esc(due(l) ? 'Follow-up '+due(l)+' due' : (CRM.state[l.id]?.status || (l.code==='sent'?'Sent':'To send')))}</span><button class="btn small" data-load="${l.id}">Open</button></div></div>`).join('') || '<div class="empty">No leads here.</div>'}
     ${sortable.length > 300 ? `<p class="small mute">Showing first 300. Narrow by batch or search.</p>` : ''}
   </div>`;
@@ -246,9 +263,9 @@ function leadCard(l) {
     <div>
       <div class="small mute">${esc(laneName(l.lane))} · ${esc(l.batch)}</div>
       <h2>${esc(l.name)}</h2><div class="mute">${esc(l.place)}</div>
-      <div class="tags">${(l.tags||[]).map(t => `<span class="pill">${esc(t)}</span>`).join('')}${l.wa ? '' : '<span class="pill warn">No WhatsApp number</span>'}</div>
+      <div class="tags"><span class="pill blue">${esc(CH[l.channel] || l.channel)}</span>${(l.tags||[]).map(t => `<span class="pill">${esc(t)}</span>`).join('')}${reachable(l) ? '' : '<span class="pill warn">No contact</span>'}</div>
       ${l.note ? `<p class="small">${esc(l.note)}</p>` : ''}
-      <p class="small"><b>${l.phone ? '+'+esc(l.phone) : 'No phone'}</b>${l.link ? ` · <a href="${esc(l.link)}" target="_blank" rel="noopener">Their demo</a>` : ''}</p>
+      <p class="small"><b>${contactLine(l)}</b>${l.web ? ` · <a href="${esc(l.web)}" target="_blank" rel="noopener">Website</a>` : ''}${l.link ? ` · <a href="${esc(l.link)}" target="_blank" rel="noopener">Their demo</a>` : ''}</p>
       <p class="small mute">${hist}</p>
       <div class="row" style="margin-top:10px"><label class="small mute">Set status</label>
         <select class="btn small" id="stSel">${CFG.statuses.map(s => `<option${(CRM.state[l.id]?.status||'To send')===s?' selected':''}>${s}</option>`).join('')}</select>
@@ -256,19 +273,33 @@ function leadCard(l) {
     </div>
     <div>
       <div class="row" style="justify-content:space-between;margin-bottom:6px"><b>${step}</b><span class="small mute">Edits only change this send</span></div>
+      ${l.email ? `<input class="in" id="subj" aria-label="Email subject" placeholder="Subject" value="${esc(subjFor(l))}" style="margin-bottom:8px">` : ''}
       <textarea class="in" id="msg">${esc(msg)}</textarea>
       <div class="row" style="margin-top:10px">
-        ${l.wa ? `<a class="btn go" id="openWa" href="https://wa.me/${esc(l.phone)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Open in WhatsApp</a>` : ''}
+        ${routes(l).sort((a,b) => (b===l.channel) - (a===l.channel)).map(c => {
+          const go = c === l.channel ? ' go' : '';
+          if (c === 'whatsapp') return `<a class="btn${go}" id="openWa" href="${esc(waHref(l, msg))}" target="_blank" rel="noopener">Open in WhatsApp</a>`;
+          if (c === 'email') return `<a class="btn${go}" id="openMail" href="${esc(gmHref(l, subjFor(l), msg))}" target="_blank" rel="noopener">Open in Gmail</a>`;
+          if (c === 'instagram') return `<a class="btn${go}" id="openIg" href="${esc(igHref(l))}" target="_blank" rel="noopener">Copy + open Instagram DM</a>`;
+          return `<a class="btn${go}" id="openFb" href="${esc(fbHref(l))}" target="_blank" rel="noopener">Copy + open Messenger</a>`;
+        }).join('')}
         <button class="btn" id="copy">Copy message</button>
-        <button class="btn${l.wa?'':' go'}" id="mark">Mark ${markAs.toLowerCase()} ✓</button>
+        <button class="btn${reachable(l)?'':' go'}" id="mark">Mark ${markAs.toLowerCase()} ✓</button>
         <button class="btn small" id="skip" title="Wrong number, duplicate, not a fit">Skip</button>
       </div>
-      <p class="small mute" style="margin:8px 0 0">Marking it logs one ${d ? 'follow-up' : 'new outreach'} for ${esc(S.me)} in ${esc(laneName(l.lane))}, so you don't need to log it by hand.</p>
+      <p class="small mute" style="margin:8px 0 0">Marking it logs one ${d ? 'follow-up' : 'new outreach'} on ${esc(CH[l.channel] || l.channel)} for ${esc(S.me)} in ${esc(laneName(l.lane))}, so you don't need to log it by hand.</p>
+      ${l.email ? `<div class="row small mute" style="margin-top:8px"><label for="gmailAs">Gmail account to send from</label><input class="in" id="gmailAs" type="email" placeholder="you@codzo.in" value="${esc(S.gmail)}" style="width:230px"></div>` : ''}
     </div></div>`;
 }
 function wireCard(l) {
   const ta = $('#msg');
-  ta.oninput = () => { edited[l.id] = ta.value; const a = $('#openWa'); if (a) a.href = `https://wa.me/${l.phone}?text=${encodeURIComponent(ta.value)}`; };
+  const su = $('#subj');
+  const upd = () => { const a = $('#openWa'); if (a) a.href = waHref(l, ta.value); const m = $('#openMail'); if (m) m.href = gmHref(l, su ? su.value : subjFor(l), ta.value); };
+  ta.oninput = () => { edited[l.id] = ta.value; upd(); };
+  if (su) su.oninput = () => { edited['su:'+l.id] = su.value; upd(); };
+  const g = $('#gmailAs'); if (g) g.oninput = () => { S.gmail = g.value.trim(); save(); upd(); };
+  // Instagram and Messenger links can't carry text, so copy it first.
+  for (const [id, app] of [['#openIg','Instagram'],['#openFb','Messenger']]) { const a = $(id); if (a) a.onclick = () => { navigator.clipboard.writeText(ta.value).then(() => toast('Copied — paste it in '+app), () => toast('Copy blocked: use Copy message')); }; }
   $('#copy').onclick = async () => { try { await navigator.clipboard.writeText(ta.value); toast('Copied'); } catch { ta.select(); toast('Select and copy'); } };
   const d = due(l);
   $('#mark').onclick = () => setStatus(l, d === 1 ? 'Follow-up 1' : d === 2 ? 'Follow-up 2' : 'Sent', true);
@@ -284,8 +315,8 @@ async function setStatus(l, status, advance) {
     s.n++; s.status = status; s.code = code; s.at = r.at; s.by = S.me;
     if (code === 'sent' && !s.sentAt) { s.sentAt = r.at; s.owner = S.me; }
     if (code === 'fu1') s.fu1At = r.at; if (code === 'fu2') s.fu2At = r.at;
-    if (r.logged) { const k = { sent:'sent', fu1:'followups', fu2:'followups', replied:'replies', call:'meetings', won:'won' }[code]; LOGS.unshift({ id:'local', date: istDate(), member:S.me, lane:l.lane, channel:'whatsapp', source:'crm', at:new Date().toISOString(), sent:0, followups:0, replies:0, meetings:0, won:0, value:0, [k]:1 }); }
-    delete edited[l.id]; buildLeads(); toast(status + ' ✓');
+    if (r.logged) { const k = { sent:'sent', fu1:'followups', fu2:'followups', replied:'replies', call:'meetings', won:'won' }[code]; LOGS.unshift({ id:'local', date: istDate(), member:S.me, lane:l.lane, channel:l.channel || 'whatsapp', source:'crm', at:new Date().toISOString(), sent:0, followups:0, replies:0, meetings:0, won:0, value:0, [k]:1 }); }
+    delete edited[l.id]; delete edited['su:'+l.id]; buildLeads(); toast(status + ' ✓');
     if (advance) cur = null;
     render();
   } catch (e) { toast(e.message); btns.forEach(b => b.disabled = false); }
@@ -366,11 +397,16 @@ hq("aussie", replies=1, note="Smith Roofing asked for price")</pre>
   <div class="card"><h3>Move an old queue page into HQ</h3>
     <p class="small">Each old WhatsApp queue page now has a <b>Move this queue to Outreach HQ</b> button at the bottom. Click it in the browser where you ticked leads, paste here, and press Move. The leads land in the send queue, and your ticks come with them, so nobody messages a lead twice. Moving the same page again is safe: leads already worked in HQ keep their HQ status.</p>
     <textarea class="in" id="imp" style="min-height:90px" placeholder='Paste what the old queue page copied'></textarea>
+    <div id="impMap"></div>
     <div class="row" style="margin-top:8px"><button class="btn go" id="impGo">Move into HQ</button><span class="small mute" id="impMsg"></span></div>
+    <p class="small mute" style="margin:8px 0 0">The multi-channel Outreach Queue (WhatsApp, Gmail, Instagram, Messenger) works the same way: each niche becomes its own batch, in the lane you pick for it.</p>
   </div>
   </div></div></div>`;
+  const readImp = () => { try { return JSON.parse($('#imp').value.trim()); } catch { return null; } };
+  $('#imp').oninput = () => { const j = readImp(); $('#impMap').innerHTML = j && j.hq && j.queue === 'outreach' ? outreachMap(j) : ''; };
   $('#impGo').onclick = async () => {
-    let j; try { j = JSON.parse($('#imp').value.trim()); } catch { $('#impMsg').textContent = 'That is not the text the queue page copied.'; return; }
+    let j = readImp(); if (!j) { $('#impMsg').textContent = 'That is not the text the queue page copied.'; return; }
+    if (j.hq && j.queue === 'outreach') return moveOutreach(j);
     if (!j || !j.hq || !j.batch || !Array.isArray(j.batch.leads)) { $('#impMsg').textContent = 'That is not the text the queue page copied.'; return; }
     $('#impGo').disabled = true; $('#impMsg').textContent = 'Moving…';
     try {
@@ -382,6 +418,45 @@ hq("aussie", replies=1, note="Smith Roofing asked for price")</pre>
       $('#impMsg').textContent = `${j.batch.batch}: ${b.count} leads in HQ, ${r.imported} ticks carried over.`;
     } catch (e) { $('#impMsg').textContent = e.message; $('#impGo').disabled = false; }
   };
+}
+// ---------- multi-channel Outreach Queue (niches → lanes) ----------
+const NICHE_LANE = { 'villa-manager':'portugal', 'cornwall-homes':'cornwall' };
+const OQ_CH = { wa:'whatsapp', mail:'email', ig:'instagram', fb:'messenger' };
+const OQ_ST = { sent:'Sent', skip:'Skip' };
+const oqId = id => ('oq-' + String(id ?? '')).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+function outreachNiches(j) { return (j.niches || []).filter(n => (j.items || []).some(x => x.niche === n.id)); }
+function outreachMap(j) {
+  return `<table style="margin-top:8px"><thead><tr><th>Niche</th><th class="n">Leads</th><th>Goes to lane</th></tr></thead><tbody>${outreachNiches(j).map(n => {
+    const want = NICHE_LANE[n.id] || 'local';
+    return `<tr><td>${esc(n.name)}</td><td class="n">${j.items.filter(x => x.niche === n.id).length}</td><td><select class="btn small" data-niche="${esc(n.id)}">${CFG.lanes.map(l => `<option value="${l.id}"${l.id===want?' selected':''}>${esc(l.name)}</option>`).join('')}</select></td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+function outreachLead(x) {
+  const ch = OQ_CH[x.type] || 'whatsapp', c = String(x.contact || '');
+  return { id: oqId(x.id), k: x.id, name: x.name || c, place: x.biz || '', channel: ch,
+    phone: ch === 'whatsapp' ? c.replace(/\D/g, '') : '', email: ch === 'email' ? c : undefined,
+    ig: x.ig || (ch === 'instagram' ? c : undefined), fb: x.fb || (ch === 'messenger' ? c : undefined),
+    subject: x.subject || undefined, msg: x.msg || '', web: x.web || undefined, tags: [] };
+}
+async function moveOutreach(j) {
+  const niches = outreachNiches(j);
+  if (!niches.length) { $('#impMsg').textContent = 'No leads in that queue.'; return; }
+  const laneOf = id => (document.querySelector(`[data-niche="${CSS.escape(id)}"]`) || {}).value || NICHE_LANE[id] || 'local';
+  $('#impGo').disabled = true; $('#impMsg').textContent = 'Moving…';
+  try {
+    let leads = 0;
+    for (const n of niches) {
+      const items = j.items.filter(x => x.niche === n.id);
+      const main = Object.entries(items.reduce((a, x) => (a[OQ_CH[x.type]||'whatsapp'] = (a[OQ_CH[x.type]||'whatsapp']||0) + 1, a), {})).sort((a,b) => b[1]-a[1])[0][0];
+      const r = await api('/api/leads', { method:'POST', body: JSON.stringify({ batch: 'Outreach Queue · ' + n.name, source: 'outreach-queue', lane: laneOf(n.id), channel: main, leads: items.map(outreachLead) }) });
+      leads += r.count;
+    }
+    const ticks = j.items.filter(x => OQ_ST[x.status]).map(x => { const t = Date.parse(x.at); return { leadId: oqId(x.id), status: OQ_ST[x.status], at: Number.isFinite(t) ? t : undefined }; });
+    let r = { imported:0 };
+    for (let i = 0; i < ticks.length; i += 2000) { const q = await api('/api/crm', { method:'POST', body: JSON.stringify({ member:S.me, items: ticks.slice(i, i+2000) }) }); r.imported += q.imported; }
+    await load(true); S.tab = 'connect'; render();
+    $('#impMsg').textContent = `${niches.length} niche${niches.length>1?'s':''}: ${leads} leads in HQ, ${r.imported} sent/skipped ticks carried over.`;
+  } catch (e) { $('#impMsg').textContent = e.message; $('#impGo').disabled = false; }
 }
 // Map each old page's saved state to HQ lead ids + statuses
 function normStatus(v) {

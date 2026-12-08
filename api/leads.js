@@ -1,7 +1,9 @@
-import { auth, putJSON, body, slug, laneOk, foundersOnly } from './_lib.js';
+import { auth, putJSON, body, slug, laneOk, foundersOnly, sendChannel, igHandle, fbHandle } from './_lib.js';
 import { loadBatches } from './crm.js';
 
-// Add or replace a batch of leads: { batch, lane, channel?, leads: [{id,name,place,phone,msg,fu[],link,note,tags[]}] }
+// Add or replace a batch of leads: { batch, lane, channel?, leads: [{id,name,place,phone,email,ig,fb,channel,subject,msg,fu[],link,web,note,tags[]}] }
+// channel (per lead or per batch): whatsapp | email | instagram | messenger. A lead can carry several contacts;
+// channel is the one the first message goes out on.
 export default async function handler(req, res) {
   const user = auth(req, res, { hook: req.method === 'POST' });
   if (!user || !foundersOnly(user, res)) return;
@@ -21,8 +23,11 @@ export default async function handler(req, res) {
       tags: (l.tags || []).filter(Boolean).map(String).slice(0, 6), note: String(l.note || '').slice(0, 600), link: String(l.link || ''),
       msg: String(l.msg || '').slice(0, 4000), fu: (l.fu || []).map(String).slice(0, 4), pre: l.pre || undefined,
       lane: laneOk(l.lane) ? l.lane : undefined,
+      channel: sendChannel(l.channel), subject: l.subject ? String(l.subject).slice(0, 300) : undefined,
+      ig: l.ig ? igHandle(l.ig) || undefined : undefined, fb: l.fb ? fbHandle(l.fb) || undefined : undefined,
+      web: /^https?:\/\//.test(String(l.web || '')) ? String(l.web).slice(0, 400) : undefined,
     }));
-    await putJSON(`crm/batches/${id}.json`, { id, batch: String(b.batch), source: b.source || undefined, lane: b.lane, channel: b.channel || 'whatsapp', owner: b.owner || null, updated: new Date().toISOString(), leads }, true);
+    await putJSON(`crm/batches/${id}.json`, { id, batch: String(b.batch), source: b.source || undefined, lane: b.lane, channel: sendChannel(b.channel) || 'whatsapp', owner: b.owner || null, updated: new Date().toISOString(), leads }, true);
     await loadBatches(true);
     res.status(200).json({ ok: true, id, count: leads.length });
   } catch (e) {

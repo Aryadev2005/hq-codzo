@@ -55,7 +55,7 @@ export default async function handler(req, res) {
       if (Array.isArray(b.items) && !user.founder) return res.status(403).json({ error: 'Only founders can do this' });
       const batches = await loadBatches();
       const index = new Map();
-      for (const bt of batches) for (const l of bt.leads) index.set(l.id, { ...l, lane: l.lane || bt.lane, channel: bt.channel || 'whatsapp' });
+      for (const bt of batches) for (const l of bt.leads) index.set(l.id, { ...l, lane: l.lane || bt.lane, channel: l.channel || bt.channel || 'whatsapp' });
 
       // Live bulk updates from automations: { live: true, member, items: [{ leadId, status, at? }] }.
       // Writes a status event when the status changes and adds the counts to the daily log.

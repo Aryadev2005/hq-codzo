@@ -8,7 +8,8 @@ export const LANES = [
   { id: 'local',        name: 'Local Business — Websites + AEO/SEO', owners: [{ name: 'Aryadev', target: 30 }, { name: 'Yash', target: 30 }] },
   { id: 'reactivation', name: 'UK Reactivation — Trades, Salons, Padel (WhatsApp)', owners: [{ name: 'Aryadev', target: 40 }] },
   { id: 'aussie',       name: 'Australia Tradies — Reactivation (Email)', owners: [{ name: 'Aryadev', target: 64 }] },
-  { id: 'portugal',     name: 'Portugal Villa Managers (WhatsApp)',  owners: [{ name: 'Aryadev', target: 20 }] },
+  { id: 'portugal',     name: 'Villa Managers — Portugal & Spain (WhatsApp + Email)', owners: [{ name: 'Aryadev', target: 20 }] },
+  { id: 'cornwall',     name: 'Cornwall Holiday Homes (Instagram DM)', owners: [] },
   { id: 'pilates',      name: 'Reformer Pilates Studios',            owners: [] },
   { id: 'nurseries',    name: 'UK Nurseries',                        owners: [] },
   { id: 'hearing',      name: 'Hearing Aid Clinics',                 owners: [{ name: 'Sathish', target: 60 }] },
@@ -19,7 +20,16 @@ export const LANES = [
   { id: 'followup',     name: 'Follow-ups only (any lane)',          owners: [] },
 ];
 
-export const CHANNELS = ['email', 'whatsapp', 'linkedin', 'instagram', 'call', 'walkin', 'other'];
+export const CHANNELS = ['email', 'whatsapp', 'linkedin', 'instagram', 'messenger', 'call', 'walkin', 'other'];
+// Channels a single lead can be sent on from the send queue.
+export const SEND_CHANNELS = ['whatsapp', 'email', 'instagram', 'messenger'];
+export const sendChannel = c => {
+  const v = String(c || '').toLowerCase();
+  const m = { wa: 'whatsapp', mail: 'email', ig: 'instagram', fb: 'messenger', facebook: 'messenger' }[v] || v;
+  return SEND_CHANNELS.includes(m) ? m : undefined;
+};
+export const igHandle = v => { v = String(v || '').trim(); const m = v.match(/instagram\.com\/([A-Za-z0-9._]+)/i); return (m ? m[1] : v.replace(/^@/, '')).replace(/[^A-Za-z0-9._]/g, '').slice(0, 60); };
+export const fbHandle = v => { v = String(v || '').trim(); const id = v.match(/[?&]id=(\d+)/); if (id) return id[1]; const m = v.match(/(?:facebook|fb)\.com\/(?:pg\/)?([A-Za-z0-9.\-]+)/i); if (m && !/^(profile\.php|pages|people|groups|share)$/i.test(m[1])) return m[1]; return /\s|\//.test(v) ? '' : v.replace(/^@/, '').slice(0, 80); };
 
 export const STATUSES = ['To send', 'Sent', 'Follow-up 1', 'Follow-up 2', 'Replied', 'Call booked', 'Won', 'Not interested', 'Skip'];
 export const STATUS_CODE = { 'To send': 'todo', 'Sent': 'sent', 'Follow-up 1': 'fu1', 'Follow-up 2': 'fu2', 'Replied': 'replied', 'Call booked': 'call', 'Won': 'won', 'Not interested': 'no', 'Skip': 'skip' };
