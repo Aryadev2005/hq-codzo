@@ -541,19 +541,22 @@ async function rfSetup() {
 }
 // ---------- letting-agent pitch in follow-ups (UK trades already messaged, no reply yet) ----------
 const LA = {
-  heating: { who: 'a reliable Gas Safe engineer', need: 'gas safety certificates every year, plus boiler services and repairs on their rentals' },
-  roofer: { who: 'a reliable roofer', need: 'leak repairs, gutter clearing and storm damage fixed on their rentals' },
-  landscaper: { who: 'a reliable landscaper', need: 'gardens kept tidy on their rentals, plus a clear-up every time a tenant moves out' },
+  heating: { need: 'a Gas Safe engineer for the yearly gas safety certificates on their rentals, plus servicing and repairs' },
+  roofer: { need: 'a roofer for leaks, gutters and storm damage on their rentals' },
+  landscaper: { need: 'a landscaper to keep their rental gardens tidy and to clear them between tenants' },
 };
 function laPitch(l, t, info, last) {
   const first = rfFirst(l), biz = (info && info.business) || l.name || 'your business';
   const city = (info && info.city) || String(l.place || '').split(',').pop().trim() || 'your area';
-  const T = LA[t];
-  const hi = `Hi${first ? ' ' + first : ''}, Aryadev again.`;
-  const body = `${hi} A different idea for ${biz}.\n\nEvery letting agent and landlord in ${city} needs ${T.need}, and they're always short of ${T.who} who turns up and sends a clean invoice. Once you're on their books, the work comes back every year.\n\nWe'd get ${biz} onto those books. We find the agents and landlords near you, pitch you, follow up and introduce them. You set your own rates and do the work. After a small setup fee we're only paid per visit that actually comes through.`;
+  const hi = `Hi${first ? ' ' + first : ''}, Aryadev from Codzo again.`;
+  const body = `${hi} No worries if my last message wasn't for you.\n\nThere's something else I can help ${biz} with. Letting agents and landlords in ${city} regularly need ${LA[t].need}, and most of them struggle to find someone dependable.\n\nI'd contact the agents near you on your behalf, using wording you've approved first, and introduce you to the ones who are interested. You agree your own rates with them directly. There's a one-off setup fee, then I'm paid a small amount per visit that comes from an introduction. It's all in a one-page agreement you can read before deciding anything.`;
   return last
-    ? `${body}\n\nIf that's useful, reply "yes" and I'll explain how it works. If not, no worries, this is my last message.\n\nAryadev, Codzo`
-    : `${body}\n\nWorth a quick chat this week?\n\nAryadev, Codzo`;
+    ? `${body}\n\nThis is my last message, so no need to reply if it's not for you. If it is, just say yes and I'll send the details.\n\nAryadev, Codzo`
+    : `${body}\n\nWould that be useful? A simple yes or no is fine.\n\nAryadev, Codzo`;
+}
+function laClose(l, info) {
+  const first = rfFirst(l), biz = (info && info.business) || l.name || 'your business';
+  return `Hi${first ? ' ' + first : ''}, just closing the loop so I don't keep messaging you. If letting-agent work would ever be useful for ${biz}, reply any time and I'll send the one-page details. Otherwise, all the best for the new year.\n\nAryadev, Codzo`;
 }
 function laPlan() {
   const code = Object.fromEntries(LEADS.map(l => [l.id, l.code]));
@@ -565,7 +568,7 @@ function laPlan() {
       if (!['sent', 'fu1'].includes(c) || (l.channel || b.channel || 'whatsapp') !== 'whatsapp' || !/^44/.test(l.phone || '')) return l;
       const info = rfInfo(l), t = rfTrade(l, info); if (!t) return l;
       const fu = (l.fu || []).slice();
-      if (c === 'sent') { fu[0] = laPitch(l, t, info, false); fu[1] = `Last one from me${rfFirst(l) ? ', ' + rfFirst(l) : ''}. If more letting-agent and landlord work would help ${(info && info.business) || l.name}, reply "yes" and I'll explain how it works. If not, no worries at all.\n\nAryadev, Codzo`; }
+      if (c === 'sent') { fu[0] = laPitch(l, t, info, false); fu[1] = laClose(l, info); }
       else fu[1] = laPitch(l, t, info, true);
       hits++; by[t]++; const n = { ...l, fu }; if (!samples[t + c]) samples[t + c] = { n, c }; return n;
     });
