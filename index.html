@@ -402,6 +402,12 @@ hq("aussie", replies=1, note="Smith Roofing asked for price")</pre>
     <div id="rfPrev"></div>
     <div class="row" style="margin-top:8px"><button class="btn go" id="rfGo" disabled>Rewrite unsent messages</button><span class="small mute" id="rfMsg"></span></div>
   </div>
+  <div class="card"><h3>Pitch letting-agent work in UK trades follow-ups</h3>
+    <p class="small">Rewrites the follow-ups still to go out to heating engineers, roofers and landscapers who got the first message but haven't replied. The new follow-up pitches getting them onto local letting agents' and landlords' books, paid per visit that comes through. Leads that replied, booked a call, said no or were skipped are never touched, and follow-ups already sent stay as they were. A backup of the old messages downloads first.</p>
+    <div id="laInfo" class="small mute">Counting…</div>
+    <div id="laPrev"></div>
+    <div class="row" style="margin-top:8px"><button class="btn go" id="laGo" disabled>Rewrite follow-ups</button><span class="small mute" id="laMsg"></span></div>
+  </div>
   <div class="card"><h3>Move an old queue page into HQ</h3>
     <p class="small">Each old WhatsApp queue page now has a <b>Move this queue to Outreach HQ</b> button at the bottom. Click it in the browser where you ticked leads, paste here, and press Move. The leads land in the send queue, and your ticks come with them, so nobody messages a lead twice. Moving the same page again is safe: leads already worked in HQ keep their HQ status.</p>
     <textarea class="in" id="imp" style="min-height:90px" placeholder='Paste what the old queue page copied'></textarea>
@@ -410,7 +416,7 @@ hq("aussie", replies=1, note="Smith Roofing asked for price")</pre>
     <p class="small mute" style="margin:8px 0 0">The multi-channel Outreach Queue (WhatsApp, Gmail, Instagram, Messenger) works the same way: each niche becomes its own batch, in the lane you pick for it.</p>
   </div>
   </div></div></div>`;
-  rfSetup();
+  rfSetup().catch(() => {}).then(laSetup);
   const readImp = () => { try { return JSON.parse($('#imp').value.trim()); } catch { return null; } };
   $('#imp').oninput = () => { const j = readImp(); $('#impMap').innerHTML = j && j.hq && j.queue === 'outreach' ? outreachMap(j) : ''; };
   $('#impGo').onclick = async () => {
@@ -531,6 +537,67 @@ async function rfSetup() {
       await load(true); render();
       toast(`${done} messages rewritten`);
     } catch (e) { $('#rfMsg').textContent = e.message; $('#rfGo').disabled = false; }
+  };
+}
+// ---------- letting-agent pitch in follow-ups (UK trades already messaged, no reply yet) ----------
+const LA = {
+  heating: { who: 'a reliable Gas Safe engineer', need: 'gas safety certificates every year, plus boiler services and repairs on their rentals' },
+  roofer: { who: 'a reliable roofer', need: 'leak repairs, gutter clearing and storm damage fixed on their rentals' },
+  landscaper: { who: 'a reliable landscaper', need: 'gardens kept tidy on their rentals, plus a clear-up every time a tenant moves out' },
+};
+function laPitch(l, t, info, last) {
+  const first = rfFirst(l), biz = (info && info.business) || l.name || 'your business';
+  const city = (info && info.city) || String(l.place || '').split(',').pop().trim() || 'your area';
+  const T = LA[t];
+  const hi = `Hi${first ? ' ' + first : ''}, Aryadev again.`;
+  const body = `${hi} A different idea for ${biz}.\n\nEvery letting agent and landlord in ${city} needs ${T.need}, and they're always short of ${T.who} who turns up and sends a clean invoice. Once you're on their books, the work comes back every year.\n\nWe'd get ${biz} onto those books. We find the agents and landlords near you, pitch you, follow up and introduce them. You set your own rates and do the work. After a small setup fee we're only paid per visit that actually comes through.`;
+  return last
+    ? `${body}\n\nIf that's useful, reply "yes" and I'll explain how it works. If not, no worries, this is my last message.\n\nAryadev, Codzo`
+    : `${body}\n\nWorth a quick chat this week?\n\nAryadev, Codzo`;
+}
+function laPlan() {
+  const code = Object.fromEntries(LEADS.map(l => [l.id, l.code]));
+  const plan = [];
+  for (const b of CRM.batches) {
+    let hits = 0; const by = { heating:0, roofer:0, landscaper:0 }, samples = {};
+    const leads = b.leads.map(l => {
+      const c = code[l.id] || 'todo';
+      if (!['sent', 'fu1'].includes(c) || (l.channel || b.channel || 'whatsapp') !== 'whatsapp' || !/^44/.test(l.phone || '')) return l;
+      const info = rfInfo(l), t = rfTrade(l, info); if (!t) return l;
+      const fu = (l.fu || []).slice();
+      if (c === 'sent') { fu[0] = laPitch(l, t, info, false); fu[1] = `Last one from me${rfFirst(l) ? ', ' + rfFirst(l) : ''}. If more letting-agent and landlord work would help ${(info && info.business) || l.name}, reply "yes" and I'll explain how it works. If not, no worries at all.\n\nAryadev, Codzo`; }
+      else fu[1] = laPitch(l, t, info, true);
+      hits++; by[t]++; const n = { ...l, fu }; if (!samples[t + c]) samples[t + c] = { n, c }; return n;
+    });
+    if (hits) plan.push({ b, leads, hits, by, samples });
+  }
+  return plan;
+}
+async function laSetup() {
+  if (!$('#laInfo')) return;
+  await rfData();
+  const plan = laPlan(), total = plan.reduce((a, p) => a + p.hits, 0);
+  const sum = k => plan.reduce((a, p) => a + p.by[k], 0);
+  $('#laInfo').innerHTML = total ? `<b>${total}</b> UK trades leads waiting on a follow-up: ${sum('heating')} heating, ${sum('roofer')} roofers, ${sum('landscaper')} landscapers.` : 'No UK trades follow-ups left to rewrite.';
+  const ex = {}; plan.forEach(p => Object.entries(p.samples).forEach(([k, v]) => ex[k] = ex[k] || v));
+  $('#laPrev').innerHTML = Object.entries(ex).map(([k, { n, c }]) => `<details style="margin-top:8px"><summary class="small"><b>Preview: ${esc(k.replace(/(sent|fu1)$/, ''))}</b> · ${esc(n.name)} · ${c === 'sent' ? 'follow-ups 1 and 2' : 'follow-up 2'}</summary><pre style="white-space:pre-wrap">${c === 'sent' ? `— Follow-up 1 —\n${esc(n.fu[0])}\n\n— Follow-up 2 —\n${esc(n.fu[1])}` : `— Follow-up 2 —\n${esc(n.fu[1])}`}</pre></details>`).join('');
+  $('#laGo').disabled = !total;
+  $('#laGo').textContent = total ? `Rewrite ${total} follow-ups` : 'Nothing to rewrite';
+  $('#laGo').onclick = async () => {
+    if (!total) return;
+    $('#laGo').disabled = true; $('#laMsg').textContent = 'Saving a backup…';
+    try {
+      const backup = JSON.stringify({ at: new Date().toISOString(), batches: plan.map(p => p.b) }, null, 1);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([backup], { type: 'application/json' })); a.download = `hq-backup-before-letting-agent-followups-${istDate()}.json`; document.body.appendChild(a); a.click(); a.remove();
+      let done = 0;
+      for (const p of plan) {
+        $('#laMsg').textContent = `Rewriting ${p.b.batch}…`;
+        await api('/api/leads', { method:'POST', body: JSON.stringify({ batch: p.b.batch, lane: p.b.lane, channel: p.b.channel, owner: p.b.owner, source: p.b.source, leads: p.leads }) });
+        done += p.hits;
+      }
+      await load(true); render();
+      toast(`${done} follow-ups rewritten`);
+    } catch (e) { $('#laMsg').textContent = e.message; $('#laGo').disabled = false; }
   };
 }
 // ---------- multi-channel Outreach Queue (niches → lanes) ----------
