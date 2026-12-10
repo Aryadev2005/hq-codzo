@@ -428,8 +428,20 @@ hq("aussie", replies=1, note="Smith Roofing asked for price")</pre>
     } catch (e) { $('#impMsg').textContent = e.message; $('#impGo').disabled = false; }
   };
 }
-// ---------- reframe unsent UK trades messages (Full Book OS pitch) ----------
-function rfTrade(l) {
+// ---------- reframe unsent UK trades messages (Full Book OS pitch, personalised from Google data) ----------
+let RF_DATA = null;
+async function rfData() {
+  if (RF_DATA) return RF_DATA;
+  try { RF_DATA = await (await fetch('/uk-trades.json', { cache:'no-store' })).json(); } catch { RF_DATA = {}; }
+  RF_DATA._bySlug = Object.fromEntries(Object.values(RF_DATA).filter(x => x && x.slug).map(x => [x.slug, x]));
+  return RF_DATA;
+}
+function rfInfo(l) {
+  const d = RF_DATA || {}, m = String(l.link || '').match(/\/r\/([a-z0-9-]+)/);
+  return d[String(l.phone || '')] || (m && d._bySlug && d._bySlug[m[1]]) || null;
+}
+function rfTrade(l, info) {
+  if (info && /^(heating|roofer|landscaper)$/.test(info.trade)) return info.trade;
   const name = String(l.name || '').toLowerCase(), rest = [(l.tags || []).join(' '), l.link || '', l.msg || ''].join(' ').toLowerCase();
   const test = s => /boiler|heating|plumb|\bgas\b/.test(s) ? 'heating' : /roof|gutter|slat/.test(s) ? 'roofer' : /landscap|garden|lawn|grounds|tree|patio|driveway|turf/.test(s) ? 'landscaper' : null;
   return test(name) || test(rest);
@@ -438,38 +450,68 @@ function rfFirst(l) {
   const m = String(l.msg || '').match(/^\s*(?:Hi|Hello|Hey|Morning|Afternoon)\s+([A-Z][a-z'\-]{1,15})\b/);
   return m && !/^(There|Team|All|Guys|Everyone)$/.test(m[1]) ? m[1] : '';
 }
-const RF_HOOK = {
-  heating: b => `January is peak season for boiler breakdowns, and most of those calls go to whoever picks up first. While you're under a boiler, they're ringing the next name on Google.\n\nWe've built a system for heating engineers that texts back missed calls within a minute, books your past customers in for their winter service, and chases the boiler quotes that went quiet.`,
-  roofer: b => `Every time a winter storm comes through, homeowners ring whichever roofer Google shows first, even if you did their roof two years ago.\n\nWe've built a system for roofers that texts your past customers a free roof check after every storm, texts back missed calls within a minute, and chases the quotes that went quiet.`,
-  landscaper: b => `Winter's the quiet stretch for most landscapers, and the spring diary fills up with whoever gets in first.\n\nWe've built a system that books your past customers in for spring now, turns one-off jobs into regular maintenance, and chases the quotes that went quiet.`,
+// What their own customers keep saying, most distinctive first
+const RF_PRAISE = [['turns up when they say','you turn up when you say you will'],['leaves everything spotless','you leave everything spotless'],['quick to sort things','you sort things out quickly'],['honest advice','you give honest advice'],['fair, honest prices','your prices are fair and honest'],['friendly to deal with','you are friendly to deal with'],['properly professional','you are properly professional'],['recommended by customers again and again','they would recommend you to anyone'],['recommended by customers','they would recommend you']];
+const RF = {
+  heating: {
+    why: n => `January is peak season for boiler breakdowns, so if just 1 in 20 of them booked a winter service now, that's ${n} jobs in your diary before the rush.`,
+    does: 'texts your past customers a winter service offer, books the replies into your diary, and texts back any call you miss while you are under a boiler',
+    generic: 'January is peak season for boiler breakdowns, and most of those calls go to whoever picks up first.',
+    when: 'filling January' },
+  roofer: {
+    why: n => `Winter storms are when roofs give way, so if just 1 in 20 of them took a free roof check after the next storm, that's ${n} roofs to look at, and the repairs that come with them.`,
+    does: 'texts your past customers a free roof check after every storm, books the visits in, and texts back any call you miss while you are up a ladder',
+    generic: 'Every time a winter storm comes through, homeowners ring whichever roofer Google shows first, even if you did their roof two years ago.',
+    when: 'storm work' },
+  landscaper: {
+    why: n => `Spring diaries fill up fast, so if just 1 in 20 of them booked their spring work now, that's ${n} jobs locked in before anyone else gets a look in.`,
+    does: 'texts your past customers a spring booking offer, books them into your diary, and turns one-off jobs into regular maintenance',
+    generic: "Winter is the quiet stretch for most landscapers, and the spring diary fills up with whoever gets in first.",
+    when: 'a full spring diary' },
 };
-const RF_WHEN = { heating: 'filling January', roofer: 'storm work', landscaper: 'a full spring diary' };
-function rfMsgs(l, t) {
-  const first = rfFirst(l), biz = l.name || 'your business', hi = first ? `Hi ${first}, Aryadev here.` : 'Hi, Aryadev here.';
-  const msg = `${hi} Quick one for ${biz}.\n\n${RF_HOOK[t](biz)}\n\nI made a 2-minute demo of how it would work for ${biz}. Want me to send it over?\n\nAryadev, Codzo`;
-  const fu1 = (l.link ? `Here's the demo I made for ${biz}: ${l.link}\n\nIt shows the exact texts your customers would get and how the bookings land in your diary.` : `I made a short demo for ${biz} showing the exact texts your customers would get and how the bookings land in your diary. Happy to send it over.`)
-    + `\n\nSetup starts at £199, and you don't pay anything monthly until it has paid for itself. Worth a 10-minute call this week?`;
-  const fu2 = `Last one from me${first ? ', ' + first : ''}. If ${RF_WHEN[t]} isn't a priority right now, no worries at all. If it is, just reply "demo" and I'll walk you through it.\n\nAryadev, Codzo`;
-  return { msg, fu: [fu1, fu2] };
+function rfMsgs(l, t, info) {
+  const T = RF[t], first = rfFirst(l), biz = (info && info.business) || l.name || 'your business';
+  const hi = first ? `Hi ${first}, Aryadev here.` : 'Hi, Aryadev here.';
+  const where = info && info.area ? (info.area !== info.city ? `${info.area}, ${info.city}` : info.city) : '';
+  const praise = info && (RF_PRAISE.find(p => (info.highlights || []).includes(p[0])) || [])[1];
+  const nRev = info && info.review_count, rating = info && info.rating;
+  let open, maths;
+  if (info && nRev >= 10 && rating) {
+    open = `I came across ${biz}${where ? ' in ' + where : ''} on Google: ${rating} stars from ${nRev} reviews${praise ? `, and your customers keep saying ${praise}` : ''}. That's rare.`;
+    const past = Math.min(1500, Math.max(150, Math.floor(nRev * 8 / 50) * 50)), jobs = Math.max(5, Math.round(past / 20));
+    maths = `${nRev} reviews usually means ${past.toLocaleString('en-GB')}+ past customers sitting in your phone. ${T.why(jobs)}`;
+  } else if (info) {
+    open = `I came across ${biz}${where ? ' in ' + where : ''} on Google${praise ? `, and your customers keep saying ${praise}` : ''}.`;
+    maths = `Most of your past customers are sitting in your phone and haven't heard from you since the job. ${T.why(15)}`;
+  } else {
+    open = `Quick one for ${biz}.`;
+    maths = T.generic;
+  }
+  const msg = `${hi} ${open}\n\n${maths}\n\nI've built a 2-minute demo for ${biz} that ${T.does}. Want me to send it over?`;
+  const fu1 = (l.link ? `Here's the demo I made for ${biz}: ${l.link}\n\nIt's set up with your business name, so you can see exactly what your customers would get on their phone and how the bookings land in your diary.` : `I've made a short demo for ${biz} showing exactly what your customers would get on their phone and how the bookings land in your diary. Happy to send it over.`)
+    + `\n\nSetup starts at £199, and you pay nothing monthly until it has paid for itself. Worth a 10-minute call this week?`;
+  const fu2 = `Last one from me${first ? ', ' + first : ''}. ${nRev >= 10 ? `With ${nRev} reviews you've already done the hard part: the customers are there, they just need a nudge.` : 'The customers are already there, they just need a nudge.'} If ${T.when} isn't a priority right now, no worries at all. If it is, reply "demo" and I'll walk you through it.\n\nAryadev, Codzo`;
+  return { msg: msg + '\n\nAryadev, Codzo', fu: [fu1, fu2] };
 }
 function rfPlan() {
   const code = Object.fromEntries(LEADS.map(l => [l.id, l.code]));
   const plan = [];
   for (const b of CRM.batches) {
-    let hits = 0; const by = { heating:0, roofer:0, landscaper:0 }, samples = {};
+    let hits = 0; const by = { heating:0, roofer:0, landscaper:0 }, samples = {}; let p_info = 0;
     const leads = b.leads.map(l => {
       if ((code[l.id] || 'todo') !== 'todo' || l.pre || (l.channel || b.channel || 'whatsapp') !== 'whatsapp' || !/^44/.test(l.phone || '')) return l;
-      const t = rfTrade(l); if (!t) return l;
-      hits++; by[t]++; const n = { ...l, ...rfMsgs(l, t) }; if (!samples[t]) samples[t] = n; return n;
+      const info = rfInfo(l), t = rfTrade(l, info); if (!t) return l;
+      hits++; by[t]++; if (info) p_info++; const n = { ...l, ...rfMsgs(l, t, info) }; if (!samples[t]) samples[t] = n; return n;
     });
-    if (hits) plan.push({ b, leads, hits, by, samples });
+    if (hits) plan.push({ b, leads, hits, by, samples, info: p_info });
   }
   return plan;
 }
-function rfSetup() {
+async function rfSetup() {
+  await rfData();
   const plan = rfPlan(), total = plan.reduce((a, p) => a + p.hits, 0);
   const sum = k => plan.reduce((a, p) => a + p.by[k], 0);
-  $('#rfInfo').innerHTML = total ? `<b>${total}</b> unsent UK messages to rewrite across ${plan.length} batch${plan.length > 1 ? 'es' : ''}: ${sum('heating')} heating, ${sum('roofer')} roofers, ${sum('landscaper')} landscapers.` : 'No unsent UK trades messages left to rewrite.';
+  $('#rfInfo').innerHTML = total ? `<b>${total}</b> unsent UK messages to rewrite across ${plan.length} batch${plan.length > 1 ? 'es' : ''}: ${sum('heating')} heating, ${sum('roofer')} roofers, ${sum('landscaper')} landscapers. ${plan.reduce((a, p) => a + p.info, 0)} matched to their Google rating, reviews and area.` : 'No unsent UK trades messages left to rewrite.';
   const ex = {}; plan.forEach(p => Object.entries(p.samples).forEach(([k, v]) => ex[k] = ex[k] || v));
   $('#rfPrev').innerHTML = Object.entries(ex).map(([k, v]) => `<details style="margin-top:8px"><summary class="small"><b>Preview: ${esc(k)}</b> · ${esc(v.name)}</summary><pre style="white-space:pre-wrap">${esc(v.msg)}\n\n— Follow-up 1 —\n${esc(v.fu[0])}\n\n— Follow-up 2 —\n${esc(v.fu[1])}</pre></details>`).join('');
   $('#rfGo').disabled = !total;
