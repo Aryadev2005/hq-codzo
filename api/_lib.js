@@ -71,14 +71,20 @@ export function lanesFor(user) {
 export function auth(req, res, opts = {}) {
   const pass = String(req.headers['x-pass'] || req.query.key || '');
   // The automation key may arrive as x-hook, x-api-key or Authorization (with or without "Bearer ").
-  const hook = String(req.headers['x-hook'] || req.headers['x-api-key'] || req.headers['authorization'] || '').replace(/^Bearer\s+/i, '').trim();
-  if (opts.hook && process.env.HQ_HOOK_KEY && hook && hook === process.env.HQ_HOOK_KEY) return { name: 'automation', founder: true, hook: true };
+  // Every candidate header is checked, so one blank or stale header can't hide a good one.
+  const clean = v => { v = String(v || '').trim().replace(/^["']|["']$/g, ''); while (/^Bearer\s+/i.test(v)) v = v.replace(/^Bearer\s+/i, '').trim(); return v; };
+  const sent = ['x-hook', 'x-api-key', 'authorization'].filter(h => req.headers[h] != null);
+  const key = process.env.HQ_HOOK_KEY;
+  if (opts.hook && key && sent.some(h => clean(req.headers[h]) === key)) return { name: 'automation', founder: true, hook: true };
   if (pass) {
     for (const [name, code] of Object.entries(passcodes())) {
       if (code && pass === code && MEMBERS.includes(name)) return { name, founder: FOUNDERS.includes(name) };
     }
   }
-  res.status(401).json({ error: 'Wrong passcode' });
+  // Say which key headers arrived and how long they were (never their values), so a misconfigured
+  // automation can tell "no key sent" from "wrong key sent".
+  const hint = opts.hook ? { key_headers_received: sent.map(h => ({ header: h, length: clean(req.headers[h]).length })), expected_length: key ? key.length : 0 } : undefined;
+  res.status(401).json({ error: 'Wrong passcode', ...hint });
   return null;
 }
 export function foundersOnly(user, res) {
